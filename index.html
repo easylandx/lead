@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lead · EasyLandX</title>
+<title>Lead</title>
+<meta name="description" content="Filtra lotes de prospectos, elimina duplicados y exporta contactos .vcf listos para WhatsApp y la agenda del móvil.">
+<meta property="og:title" content="Lead">
+<meta property="og:description" content="Filtra lotes de prospectos, elimina duplicados y exporta contactos .vcf listos para WhatsApp y la agenda del móvil.">
+<meta name="application-name" content="Lead">
+<meta name="apple-mobile-web-app-title" content="Lead">
 <meta name="theme-color" content="#1b2a9b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
@@ -336,7 +341,7 @@ $('file').onchange=async e=>{
  g.fillStyle='#ffe14a';g.fillRect(296,112,72,72);
  const png=cv.toDataURL(),base=location.href.split(/[?#]/)[0];
  const svg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="#1b2a9b" d="M0 0h512v512H0z"/><path fill="#fff" d="M160 112h72v216h136v72H160z"/><path fill="#ffe14a" d="M296 112h72v72h-72z"/></svg>');
- const man={name:'Lead · EasyLandX',short_name:'Lead',start_url:base,scope:new URL('.',base).href,display:'standalone',background_color:'#1b2a9b',theme_color:'#1b2a9b',icons:[{src:png,sizes:'512x512',type:'image/png'},{src:svg,sizes:'any',type:'image/svg+xml'}]};
+ const man={name:'Lead',short_name:'Lead',description:'Filtra lotes de prospectos, elimina duplicados y exporta contactos .vcf listos para WhatsApp y la agenda del móvil.',start_url:base,scope:new URL('.',base).href,display:'standalone',background_color:'#1b2a9b',theme_color:'#1b2a9b',icons:[{src:png,sizes:'512x512',type:'image/png'},{src:svg,sizes:'any',type:'image/svg+xml'}]};
  for(const [rel,href] of [['icon',svg],['apple-touch-icon',png],['manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify(man))]]){
   const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);
  }
