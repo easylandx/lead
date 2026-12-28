@@ -46,6 +46,10 @@ thead{display:none}table,tbody,tr,td{display:block}table{background:none}
 tr{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}
 td{border:0;padding:6px 12px}
 }
+.chk{display:inline-flex;gap:6px;align-items:center;margin:0}
+.row>input:not([type=checkbox]):not([type=file]){flex:1;min-width:150px}
+.row>input[type=number]{flex:0 0 90px;min-width:90px}
+dialog{width:min(520px,calc(100% - 32px));background:var(--card);color:var(--ink);border:2px solid var(--pri);border-radius:10px;padding:20px}
 </style>
 </head>
 <body>
@@ -55,19 +59,37 @@ td{border:0;padding:6px 12px}
 </header>
 
 <section>
+ <div class="row" style="margin:0">
+  <input id="niche" placeholder="Nicho (p. ej. doulas)" aria-label="Nicho o consulta">
+  <input id="city" placeholder="Ciudad o zona (p. ej. Sevilla)" aria-label="Ciudad o zona">
+  <button class="main" data-a="maps">Abrir Maps</button>
+ </div>
+ <div class="row">
+  <label class="chk">Modo <select id="deep"><option value="0">Rápido (sin abrir fichas)</option><option value="1">Profundo (abre fichas)</option></select></label>
+  <label class="chk">Pasos (0 = hasta el final) <input type="number" id="steps" min="0" max="200"></label>
+  <button data-a="snippet">Copiar snippet F12</button>
+  <a class="btn" id="book" title="Arrástrame a la barra de marcadores">LeadGrab</a>
+ </div>
+ <small>Arrastra LeadGrab a marcadores. Si cambias modo o pasos, arrástralo de nuevo. El nicho y la ciudad se asignan a los lotes que proceses.</small>
+</section>
+<section>
  <label for="raw">Pega la tanda (Nombre | Teléfono | Web/Estado)</label>
  <textarea id="raw" placeholder="Peluquería Ana | 612 345 678 | SIN_WEB | Tres Cantos"></textarea>
  <div class="row">
-  <input id="niche" placeholder="Nicho del lote (p. ej. peluquerías)" aria-label="Nicho del lote">
   <button class="main" data-a="process">Procesar lote</button>
-  <button data-a="paste">Pegar desde portapapeles</button>
+  <button class="main" data-a="paste">Pegar y procesar</button>
   <button data-a="clear">Limpiar entrada</button>
   <button data-a="sample">Cargar ejemplo</button>
+ </div>
+ <div class="row">
+  <label class="chk"><input type="checkbox" id="autopaste"> Auto-procesar al pegar</label>
+  <label class="chk"><input type="checkbox" id="autoclear"> Auto-limpiar tras procesar</label>
  </div>
 </section>
 
 <details class="panel">
  <summary>Reglas de filtrado</summary>
+ <label><input type="checkbox" id="movil"> Aceptar móviles (6XX / 7XX)</label>
  <label><input type="checkbox" id="fixed"> Aceptar fijos (8XX / 9XX)</label>
  <label for="social">Dominios que cuentan como “sin web propia”</label><textarea id="social"></textarea>
  <label for="ota">Palabras que bloquean alojamientos y OTAs</label><textarea id="ota"></textarea>
@@ -88,18 +110,30 @@ td{border:0;padding:6px 12px}
  <button data-a="reset">Resetear BD</button>
  <input type="file" id="file" accept=".json,.vcf,.vcard" hidden>
 </div>
+<div class="row">
+ <label class="chk"><input type="checkbox" id="all"> Seleccionar visibles</label>
+ <button data-a="incApt">Incluir aptas</button>
+ <button data-a="excSel">Excluir seleccionadas</button>
+ <button data-a="links">Copiar todos los WA</button>
+ <button class="main" data-a="queue">Abrir cola WhatsApp</button>
+</div>
 <p id="empty"></p>
 <table><thead><tr><th>Negocio</th><th>Ciudad / Provincia</th><th>Nota</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="rows"></tbody></table>
+<dialog id="dlg">
+ <strong id="qname"></strong><small id="qinfo"></small><p id="qmsg"></p>
+ <div class="row"><a class="btn main" id="qopen" target="_blank" rel="noopener">Abrir WhatsApp</a><button data-a="qok">Marcar WA OK y seguir</button><button data-a="qskip">Saltar</button><button data-a="qclose">Cerrar</button></div>
+</dialog>
 <div id="toast" role="status"></div>
 
 <script>
 const $=id=>document.getElementById(id);
-const DEF={fixed:false,niche:'',t:0,
+const DEF={fixed:false,movil:true,niche:'',city:'',deep:'0',steps:0,autopaste:true,autoclear:true,t:0,
 social:'instagram.com, facebook.com, canva.site, webnode., setmore.com, wa.me, linktr.ee, farmasi., marykay.',
 ota:'vacation rental, casa rural, cottage, airbnb, vrbo, booking, bluepillow',
-tpls:['Hola, {nombre}. Soy de EasyLandX y hago landings y apps web para {nicho} en {ciudad}. Os preparo una demo gratis y, si os encaja, son 48 €, que se pagan al confirmar. Si no os interesa, decídmelo y no vuelvo a escribir.',
-'Hola, {nombre}. Puedo enseñaros gratis cómo quedaría vuestra web para {nicho} en {ciudad}. Si os gusta, son 48 € al confirmar; si no, sin compromiso. ¿Os la preparo? Si preferís que no escriba más, decídmelo.',
-'Hola, {nombre}: demo gratis de vuestra landing o PWA; 48 € solo si la confirmáis. ¿La preparo? Si no, decídmelo y no insisto.']};
+tpls:['Hola, {nombre}. Soy de EasyLandX y hago landings y apps web para {nicho} en {ciudad}. Os preparo una demo gratis y, si os encaja, son 48 €, que se pagan al confirmar por Bizum, Stripe o PayPal. Si no os interesa, decídmelo y no vuelvo a escribir.',
+'Hola, {nombre}. Puedo enseñaros gratis cómo quedaría vuestra web para {nicho} en {ciudad}. Si os gusta, son 48 € al confirmar por Bizum, Stripe o PayPal; si no, sin compromiso. ¿Os la preparo? Si preferís que no escriba más, decídmelo.',
+'Hola, {nombre}: demo gratis de vuestra landing o PWA; 48 € solo si la confirmáis por Bizum, Stripe o PayPal. ¿La preparo? Si no, decídmelo y no insisto.']};
+let sel=new Set,queue=[];
 let S={cfg:{...DEF,tpls:[...DEF.tpls]},data:[]},tab='todas';
 
 const CITIES='A Coruña,Álava,Albacete,Alicante,Almería,Asturias,Ávila,Badajoz,Barcelona,Bilbao,Burgos,Cáceres,Cádiz,Cantabria,Castellón,Ciudad Real,Córdoba,Cuenca,Girona,Granada,Guadalajara,Guipúzcoa,Huelva,Huesca,Jaén,León,Lleida,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Palencia,Pontevedra,La Rioja,Logroño,Salamanca,Segovia,Sevilla,Soria,Tarragona,Teruel,Toledo,Valencia,Valladolid,Vizcaya,Zamora,Zaragoza,Mallorca,Ibiza,Tenerife,Las Palmas,Pamplona,San Sebastián,Santander,Oviedo,Gijón,Vigo,Santiago de Compostela,Marbella,Jerez,Elche,Cartagena,Tres Cantos,Alcobendas,San Sebastián de los Reyes,Colmenar Viejo,Móstoles,Getafe,Leganés,Alcorcón,Fuenlabrada,Parla,Alcalá de Henares,Torrejón de Ardoz,Pozuelo,Las Rozas,Majadahonda,Hospitalet,Badalona,Terrassa,Sabadell,Dos Hermanas'.split(',').sort((a,b)=>b.length-a.length);
@@ -139,9 +173,9 @@ function parse(text){
   let city=findCity(name),extra=[];
   for(const x of c.filter(Boolean)){
    const y=x.replace(/^(ciudad|provincia)\s*:\s*/i,''),f=findCity(y);
-   if(f&&(y!==x||norm(y)===norm(f))){city=y}else{if(f&&!city)city=f;extra.push(x)}
+   if(y!==x||(f&&norm(y)===norm(f))){city=y}else{if(f&&!city)city=f;extra.push(x)}
   }
-  out.push({n:name,raw:tel,web,city,note:extra.join(' · '),ni:$('niche').value.trim(),inc:null,wa:false,msg:''});
+  out.push({n:name,raw:tel,web,city,note:extra.join(' · '),ni:'',inc:null,wa:false,msg:''});
  }
  return out;
 }
@@ -159,6 +193,7 @@ function evaluate(){
   if(names.has(n)||(p.tel&&others.some(same)))r=['dup','Duplicado de un registro anterior'];
   else if(ota.some(w=>blob.includes(' '+w+' '))||/(\d\s*€|€\s*\d+)\s*(\/|por |la )\s*noche|per night/i.test(c.n+' '+c.note+' '+c.web))r=['desc','Alojamiento / OTA'];
   else if(!p.tel)r=['desc','SIN_TEL o teléfono no válido'];
+  else if(p.type==='movil'&&!S.cfg.movil)r=['desc','Teléfono móvil'];
   else if(p.type==='fijo'&&!S.cfg.fixed)r=['desc','Teléfono fijo'];
   else if(c.h)r=['apta','Histórico importado'];
   else if(h&&!isSocial)r=['desc','Web propia'];
@@ -188,18 +223,22 @@ function message(c){
 }
 const waUrl=c=>'https://wa.me/'+c.tel.slice(1)+'?text='+encodeURIComponent(message(c));
 
+function visible(){
+ const q=norm($('q').value),qd=$('q').value.replace(/\D/g,'');
+ return S.data.filter(c=>(tab==='todas'||c.cat===tab)&&(!q||norm(c.n+' '+c.city).includes(q)||(qd&&c.tel.includes(qd))));
+}
 function render(){
  evaluate();
  const T={todas:['Todas',()=>true],apta:['Aptas'],revisar:['Revisar'],dup:['Duplicados'],desc:['Descartadas']};
  const inTab=(c,k)=>k==='todas'||c.cat===k;
  $('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'main':''}" aria-pressed="${k===tab}">${v[0]} (${S.data.filter(c=>inTab(c,k)).length})</button>`).join('');
  $('count').textContent=S.data.filter(active).length;
- const q=norm($('q').value),qd=$('q').value.replace(/\D/g,'');
- const vis=S.data.filter(c=>inTab(c,tab)&&(!q||norm(c.n+' '+c.city).includes(q)||(qd&&c.tel.includes(qd))));
+ const vis=visible();
+ $('all').checked=!!vis.length&&vis.every(c=>sel.has(c.id));
  $('empty').textContent=vis.length?'':S.data.length?'No hay resultados con este filtro.':'Pega una tanda o pulsa “Cargar ejemplo” para empezar.';
  $('rows').innerHTML=vis.map(c=>{const id=c.id,inp=(k,l)=>`<input data-id="${id}" data-k="${k}" value="${esc(c[k])}" placeholder="${l}" aria-label="${l}">`;
  return `<tr class="${c.conf?'conf':''}">
-<td>${inp('n','Nombre')}<small>${esc(c.tel||c.raw||'SIN_TEL')}</small><small>${esc(c.web)}</small></td>
+<td><label class="chk"><input type="checkbox" data-sel="${id}" ${sel.has(id)?'checked':''}> Seleccionar</label>${inp('n','Nombre')}<small>${esc(c.tel||c.raw||'SIN_TEL')}</small><small>${esc(c.web)}</small></td>
 <td>${inp('city','Ciudad/Provincia')}</td>
 <td>${inp('note','Nota')}</td>
 <td><span class="tag ${c.cat}">${{apta:'Apta',revisar:'Revisar',dup:'Duplicado',desc:c.why==='Web propia'?'Descartada (WEB)':'Descartada'}[c.cat]}</span><small>${esc(c.why)}${c.conf?' ⚠ Mismo teléfono en dos marcas':''}</small></td>
@@ -213,6 +252,7 @@ ${c.tel?`<a class="btn" data-id="${id}" data-wa href="${esc(waUrl(c))}" target="
 
 /* Persistencia: IndexedDB con respaldo en localStorage */
 const KEY='easylandx-lead';
+const bc=window.BroadcastChannel?new BroadcastChannel(KEY):null;
 const idb=(mode,fn)=>new Promise((ok,ko)=>{
  const o=indexedDB.open(KEY,1);
  o.onupgradeneeded=()=>o.result.createObjectStore('kv');
@@ -224,6 +264,7 @@ async function save(){
  const snap=JSON.parse(JSON.stringify(S));snap.at=Date.now();
  try{await idb('readwrite',s=>s.put(snap,'state'))}
  catch{try{localStorage.setItem(KEY,JSON.stringify(snap))}catch{toast('No se pudo guardar. Exporta el JSON.')}}
+ bc?.postMessage(1);
 }
 async function load(){
  let a,b;
@@ -237,7 +278,7 @@ let tm;
 function toast(t){$('toast').textContent=t;clearTimeout(tm);tm=setTimeout(()=>$('toast').textContent='',3500)}
 async function copy(t){
  try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}
- toast('Mensaje copiado');
+ toast('Copiado');
 }
 function add(items){
  let id=Math.max(0,...S.data.map(c=>c.id)),n=0;
@@ -290,9 +331,94 @@ Estética Luna | 612345678 | canva.site/luna
 Peluquería Ana | 612 345 678 | SIN_WEB
 Taller Paco | 918 000 222 | SIN_WEB | Alcobendas`;
 
+function ingest(x){
+ x.forEach(c=>{c.ni=$('niche').value.trim();c.city=c.city||$('city').value.trim()});
+ add(x);
+}
+function step(){
+ const c=S.data.find(x=>x.id===queue[0]);
+ if(!c){$('dlg').close();return toast('Cola terminada')}
+ $('qname').textContent=c.n;$('qinfo').textContent=c.tel+' · quedan '+queue.length;$('qmsg').textContent=message(c);$('qopen').href=waUrl(c);
+}
+function fromHash(){
+ if(!location.hash.startsWith('#batch='))return;
+ const t=new URLSearchParams(location.hash.slice(1)).get('batch');
+ history.replaceState(null,'',location.pathname+location.search);
+ const x=parse(t||'');if(x.length)ingest(x);
+}
+
+async function grab(deep,max,leadUrl){
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const el=(tag,text,css)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(css)e.style.cssText=css;return e};
+ const feed=document.querySelector('div[role="feed"]');
+ if(!feed)return alert('Lead: abre una búsqueda de Google Maps con la lista de resultados visible.');
+ let stop=false;
+ const bar=el('button','Lead: cargando… (pulsa para parar)','position:fixed;z-index:999999;top:16px;left:50%;transform:translateX(-50%);padding:12px 18px;background:#1b2a9b;color:#fff;border:0;border-radius:8px;font:700 15px sans-serif');
+ bar.onclick=()=>stop=true;document.body.append(bar);
+ const cards=()=>[...feed.querySelectorAll('a[href*="/maps/place/"]')];
+ let last=0,still=0;
+ for(let i=0;!stop&&i<(max||200)&&still<4;i++){
+  feed.scrollTop=feed.scrollHeight;await wait(1400);
+  const n=cards().length;still=n===last?still+1:0;last=n;
+  bar.textContent='Lead: '+n+' fichas (pulsa para parar)';
+ }
+ stop=false;
+ const tel=t=>{const m=String(t||'').match(/(?:\+34[ .-]?)?(?<!\d)[6-9](?:[ .-]?\d){8}(?!\d)/);return m?'+34'+m[0].replace(/\D/g,'').slice(-9):''};
+ const url=h=>{try{const u=new URL(h,location.href);const r=/(^|\.)google\./.test(u.hostname)&&u.pathname==='/url'?new URL(u.searchParams.get('q')||u.searchParams.get('url')):u;return /(^|\.)google\./.test(r.hostname)?'':(r.origin+r.pathname).replace(/[|;]/g,'')}catch{return''}};
+ const seen=new Set,out=[],all=cards();
+ for(let i=0;i<all.length&&!stop;i++){
+  const a=all[i],name=(a.getAttribute('aria-label')||'').replace(/[|;\t\n]/g,' ').trim();
+  if(!name)continue;
+  const card=a.parentElement;
+  let phone=tel(card.innerText);
+  const link=card.querySelector('a[data-value="Sitio web"],a[data-value="Website"]');
+  let web=link?url(link.href):'',checked=!deep;
+  if(deep&&(!phone||!web)){
+   bar.textContent='Lead: ficha '+(i+1)+'/'+all.length+' (pulsa para parar)';
+   a.scrollIntoView({block:'center'});a.click();
+   for(let k=0;k<20;k++){
+    await wait(250);
+    const pane=[...document.querySelectorAll('div[role="main"]')].find(m=>m.getAttribute('aria-label')===a.getAttribute('aria-label'));
+    if(!pane||!pane.querySelector('[data-item-id]'))continue;
+    await wait(400);
+    const t=pane.querySelector('[data-item-id^="phone:tel:"]'),w=pane.querySelector('a[data-item-id="authority"]');
+    if(t)phone=tel(t.getAttribute('data-item-id'))||phone;
+    if(w)web=url(w.href)||web;
+    checked=true;break;
+   }
+  }
+  const key=phone?phone+name.toLowerCase():name.toLowerCase();
+  if(seen.has(key))continue;seen.add(key);
+  out.push(name+' | '+(phone||'SIN_TEL')+' | '+(web||(checked?'SIN_WEB':'')));
+ }
+ bar.remove();
+ if(!out.length)return alert('Lead: no se encontraron fichas. Google puede haber cambiado la página.');
+ const text=out.join('\n');
+ const box=el('div','','position:fixed;z-index:999999;top:10%;left:50%;transform:translateX(-50%);width:min(560px,90vw);padding:20px;background:#fff;color:#111;border:3px solid #1b2a9b;border-radius:10px;font:15px sans-serif');
+ const title=el('b',out.length+' fichas capturadas');
+ const area=el('textarea','','display:block;width:100%;height:220px;margin:12px 0;box-sizing:border-box');area.value=text;
+ const btn=(label,fn)=>{const b=el('button',label,'margin:0 8px 0 0;padding:10px 14px;cursor:pointer');b.onclick=fn;return b};
+ const copy=async()=>{try{await navigator.clipboard.writeText(text);return true}catch{area.select();return document.execCommand('copy')}};
+ const done=ok=>title.textContent=out.length+(ok?' fichas copiadas':' fichas: pulsa Copiar');
+ box.append(title,area,btn('Copiar',async()=>done(await copy())),btn('Enviar a Lead',()=>window.open(leadUrl+'#batch='+encodeURIComponent(text),'lead')),btn('Cerrar',()=>box.remove()));
+ document.body.append(box);
+ done(await copy());
+}
+const code=()=>'('+grab.toString()+')('+(S.cfg.deep==='1')+','+(+S.cfg.steps||0)+','+JSON.stringify(location.protocol.startsWith('http')?location.href.split(/[?#]/)[0]:'https://easylandx.github.io/lead/')+');void 0';
+const setBook=()=>$('book').href='javascript:'+encodeURIComponent(code());
+
 const ACT={
- process(){const x=parse($('raw').value);if(!x.length)return toast('Pega primero una tanda');add(x);$('raw').value=''},
- async paste(){try{$('raw').value=await navigator.clipboard.readText()}catch{$('raw').focus();toast('Mantén pulsado el cuadro y elige Pegar')}},
+ process(){const x=parse($('raw').value);if(!x.length)return toast('Pega primero una tanda');ingest(x);if(S.cfg.autoclear)$('raw').value=''},
+ async paste(){try{$('raw').value=await navigator.clipboard.readText();ACT.process()}catch{$('raw').focus();toast('Pega con Ctrl+V o manteniendo pulsado el cuadro')}},
+ maps(){const q=($('niche').value+' '+$('city').value).trim();if(!q)return toast('Escribe un nicho o una ciudad');window.open('https://www.google.com/maps/search/'+encodeURIComponent(q),'_blank','noopener')},
+ async snippet(){await copy(code());toast('Snippet copiado. Pégalo en la consola de Maps (F12)')},
+ incApt(){visible().forEach(c=>{if(c.cat==='apta'&&c.tel)c.inc=true});render();save()},
+ excSel(){const x=visible().filter(c=>sel.has(c.id));if(!x.length)return toast('Selecciona alguna fila');x.forEach(c=>c.inc=false);sel.clear();render();save()},
+ links(){const x=visible().filter(c=>active(c)&&/^\+34[67]/.test(c.tel));if(!x.length)return toast('No hay móviles incluidos en este filtro');copy(x.map(c=>c.n+': https://wa.me/'+c.tel.slice(1)).join('\n'));},
+ queue(){queue=visible().filter(c=>active(c)&&!c.wa&&/^\+34[67]/.test(c.tel)).map(c=>c.id);if(!queue.length)return toast('No quedan móviles incluidos sin WA OK');step();$('dlg').showModal()},
+ qok(){const c=S.data.find(x=>x.id===queue[0]);if(c){c.wa=true;save()}queue.shift();render();step()},
+ qskip(){queue.shift();step()},
+ qclose(){$('dlg').close()},
  clear(){$('raw').value=''},
  sample(){$('raw').value=SAMPLE},
  vcf,
@@ -302,6 +428,7 @@ const ACT={
 };
 
 document.addEventListener('click',e=>{
+ if(e.target.id==='book'){e.preventDefault();return toast('Arrastra LeadGrab a la barra de marcadores')}
  const el=e.target.closest('button,[data-wa]');if(!el)return;
  const {a,id,tab:t}=el.dataset,c=S.data.find(x=>x.id==id);
  if(t){tab=t;render()}
@@ -314,7 +441,9 @@ document.addEventListener('click',e=>{
  }else ACT[a]?.();
 });
 document.addEventListener('change',e=>{
- const {id,k}=e.target.dataset,v=e.target.value;
+ const {id,k,sel:pick}=e.target.dataset,v=e.target.value;
+ if(pick){e.target.checked?sel.add(+pick):sel.delete(+pick);render()}
+ if(e.target.id==='all'){visible().forEach(c=>e.target.checked?sel.add(c.id):sel.delete(c.id));render()}
  if(k){const c=S.data.find(x=>x.id==id);c[k]=v;if(k==='n'||k==='city')render();save()}
 });
 $('q').oninput=render;
@@ -322,7 +451,11 @@ $('q').oninput=render;
 $('fixed').onchange=()=>{S.cfg.fixed=$('fixed').checked;render();save()};
 $('tsel').onchange=()=>{S.cfg.t=+$('tsel').value;$('tpl').value=S.cfg.tpls[S.cfg.t];render();save()};
 $('tpl').onchange=()=>{S.cfg.tpls[S.cfg.t]=$('tpl').value;render();save()};
-$('niche').onchange=()=>{S.cfg.niche=$('niche').value;save()};
+['niche','city','deep','steps'].forEach(k=>$(k).onchange=()=>{S.cfg[k]=$(k).value;setBook();save()});
+['movil','autopaste','autoclear'].forEach(k=>$(k).onchange=()=>{S.cfg[k]=$(k).checked;render();save()});
+$('raw').addEventListener('paste',()=>{if(S.cfg.autopaste)setTimeout(()=>ACT.process())});
+window.onhashchange=fromHash;
+window.name='lead';
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
  try{
@@ -347,10 +480,16 @@ $('file').onchange=async e=>{
  }
 })();
 
+function fill(){
+ ['fixed','movil','autopaste','autoclear'].forEach(k=>$(k).checked=S.cfg[k]);
+ ['social','ota','niche','city','deep','steps'].forEach(k=>$(k).value=S.cfg[k]);
+ S.cfg.tpls=S.cfg.tpls.map(t=>t.includes('Bizum')?t:t.replace(/(se pagan al confirmar|48 € al confirmar|solo si la confirmáis)/,'$1 por Bizum, Stripe o PayPal'));
+ $('tsel').value=S.cfg.t;$('tpl').value=S.cfg.tpls[S.cfg.t];setBook();
+}
+if(bc)bc.onmessage=()=>load().then(()=>{fill();render()});
 load().then(()=>{
- $('fixed').checked=S.cfg.fixed;$('social').value=S.cfg.social;$('ota').value=S.cfg.ota;
- $('tsel').value=S.cfg.t;$('tpl').value=S.cfg.tpls[S.cfg.t];$('niche').value=S.cfg.niche;
- render();navigator.storage?.persist?.();
+ fill();
+ render();fromHash();navigator.storage?.persist?.();
 });
 </script>
 </body>
