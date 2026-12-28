@@ -50,12 +50,26 @@ td{border:0;padding:6px 12px}
 .row>input:not([type=checkbox]):not([type=file]){flex:1;min-width:150px}
 .row>input[type=number]{flex:0 0 90px;min-width:90px}
 dialog{width:min(520px,calc(100% - 32px));background:var(--card);color:var(--ink);border:2px solid var(--pri);border-radius:10px;padding:20px}
+.hright{display:flex;align-items:flex-start;gap:14px}
+#info{width:40px;height:40px;flex:0 0 40px;padding:0;border-radius:50%;font:800 22px/1 Georgia,serif}
+#help{width:min(640px,calc(100% - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);padding:0;overflow:auto;overscroll-behavior:contain}
+#help::backdrop{background:rgba(0,0,0,.55)}
+.hbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.hbar h2{margin:0;font-size:20px;color:var(--pri)}
+.hbody{padding:4px 20px 20px}
+.hbody h3{font-size:17px;margin:18px 0 8px}
+.hbody ol,.hbody ul{margin:0;padding-left:22px}
+.hbody li{margin-bottom:8px}
+.alert{background:var(--warn);color:#181500;border-radius:8px;padding:12px 14px 4px}
 </style>
 </head>
 <body>
 <header>
  <div><h1>Lead</h1><span>Prospectos limpios, listos para WhatsApp</span></div>
- <div><span id="count">0</span>contactos activos</div>
+ <div class="hright">
+  <div><span id="count">0</span>contactos activos</div>
+  <button type="button" id="info" data-a="help" aria-label="Instrucciones y avisos" title="Instrucciones y avisos" aria-haspopup="dialog">i</button>
+ </div>
 </header>
 
 <section>
@@ -122,6 +136,36 @@ dialog{width:min(520px,calc(100% - 32px));background:var(--card);color:var(--ink
 <dialog id="dlg">
  <strong id="qname"></strong><small id="qinfo"></small><p id="qmsg"></p>
  <div class="row"><a class="btn main" id="qopen" target="_blank" rel="noopener">Abrir WhatsApp</a><button data-a="qok">Marcar WA OK y seguir</button><button data-a="qskip">Saltar</button><button data-a="qclose">Cerrar</button></div>
+</dialog>
+<dialog id="help" aria-labelledby="htitle">
+ <div class="hbar"><h2 id="htitle">Instrucciones y avisos</h2><form method="dialog"><button autofocus>Cerrar</button></form></div>
+ <div class="hbody">
+  <h3>Paso a paso</h3>
+  <ol>
+   <li>Escribe nicho y ciudad y pulsa <b>Abrir Maps</b>.</li>
+   <li>En la pestaña de Maps, pulsa <b>LeadGrab</b> en tus marcadores, o pega el snippet en la consola (<b>F12</b>).</li>
+   <li>Al terminar, pulsa <b>Enviar a Lead</b>, o vuelve a <b>Lead</b> y usa <b>Pegar y procesar</b>.</li>
+  </ol>
+  <h3>Antes de usarlo</h3>
+  <div class="alert">
+   <ul>
+    <li><b>Modo Profundo:</b> es más lento, pero más fiable. En modo Rápido, una ficha sin botón de web en la lista se marca como <b>SIN_WEB</b> aunque quizá la tenga, así que revísalo antes de escribir.</li>
+    <li><b>Ciudad:</b> el valor de la barra superior se asigna a las fichas sin ciudad, también si pegas un lote a mano. Cámbialo o bórralo cuando cambies de zona.</li>
+    <li><b>Si no captura nada:</b> Google modifica Maps a menudo. Pásame el mensaje de error o describe qué ves y ajusto el extractor.</li>
+    <li><b>Condiciones de Google:</b> no permiten la extracción automatizada de Maps, y puede mostrarte captchas o limitarte. Para reducir el riesgo, haz tandas pequeñas.</li>
+   </ul>
+  </div>
+  <h3>Resumen rápido</h3>
+  <ul>
+   <li><b>LeadGrab:</b> arrástralo a marcadores (desde el ordenador). Si cambias modo o pasos, vuelve a arrastrarlo.</li>
+   <li><b>Filtros:</b> ajusta móviles, fijos, dominios sociales y OTAs en <b>Reglas de filtrado</b>.</li>
+   <li><b>Duplicados:</b> aparecen en su pestaña y no se pueden incluir.</li>
+   <li><b>Números compartidos:</b> si marcas distintas usan el mismo teléfono, las filas se resaltan en amarillo. Revísalas antes de incluirlas.</li>
+   <li><b>Cola de WhatsApp:</b> recorre los móviles incluidos del filtro actual que no tengan <b>WA OK</b>. Envía cada mensaje en WhatsApp y después pulsa <b>Marcar WA OK y seguir</b>.</li>
+   <li><b>.VCF:</b> descarga todos los contactos incluidos, sea cual sea la pestaña abierta.</li>
+   <li><b>Backup JSON:</b> <b>Exportar JSON</b> guarda contactos y ajustes. <b>Importar</b> recupera solo los contactos, no las plantillas ni las reglas.</li>
+  </ul>
+ </div>
 </dialog>
 <div id="toast" role="status"></div>
 
@@ -221,7 +265,8 @@ function message(c){
  const v={nombre:c.n,ciudad:c.city,nicho:c.ni||'negocios como el vuestro'};
  return t.replace(/\{(nombre|ciudad|nicho)\}/g,(_,k)=>v[k]);
 }
-const waUrl=c=>'https://wa.me/'+c.tel.slice(1)+'?text='+encodeURIComponent(message(c));
+const MOB=/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const waUrl=c=>(MOB?'https://wa.me/'+c.tel.slice(1)+'?':'https://web.whatsapp.com/send?phone='+c.tel.slice(1)+'&')+'text='+encodeURIComponent(message(c));
 
 function visible(){
  const q=norm($('q').value),qd=$('q').value.replace(/\D/g,'');
@@ -421,6 +466,7 @@ const ACT={
  qclose(){$('dlg').close()},
  clear(){$('raw').value=''},
  sample(){$('raw').value=SAMPLE},
+ help(){$('help').showModal();$('help').scrollTop=0},
  vcf,
  json(){download('lead-backup.json',JSON.stringify({app:'lead',...S},null,2),'application/json')},
  import(){$('file').click()},
@@ -447,6 +493,11 @@ document.addEventListener('change',e=>{
  if(k){const c=S.data.find(x=>x.id==id);c[k]=v;if(k==='n'||k==='city')render();save()}
 });
 $('q').oninput=render;
+/* Cierre al pulsar fuera: solo si la pulsación empieza y termina en el fondo */
+let out=false;
+const fuera=e=>{const r=$('help').getBoundingClientRect();return e.target===$('help')&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+$('help').onpointerdown=e=>out=fuera(e);
+$('help').onclick=e=>{if(out&&fuera(e))$('help').close()};
 ['social','ota'].forEach(k=>$(k).onchange=()=>{S.cfg[k]=$(k).value;render();save()});
 $('fixed').onchange=()=>{S.cfg.fixed=$('fixed').checked;render();save()};
 $('tsel').onchange=()=>{S.cfg.t=+$('tsel').value;$('tpl').value=S.cfg.tpls[S.cfg.t];render();save()};
