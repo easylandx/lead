@@ -117,6 +117,11 @@ dialog{width:min(520px,calc(100% - 32px));background:var(--card);color:var(--ink
  <textarea id="tpl" aria-label="Texto de la plantilla"></textarea>
 </details>
 
+<details class="panel">
+ <summary>Historial de lotes</summary>
+ <div id="lots"></div>
+</details>
+
 <div class="row" id="tabs"></div>
 <div class="row"><input type="search" id="q" placeholder="Buscar por nombre, teléfono o ciudad" aria-label="Buscar"></div>
 <div class="row">
@@ -168,6 +173,7 @@ dialog{width:min(520px,calc(100% - 32px));background:var(--card);color:var(--ink
    <li><b>Duplicados:</b> aparecen en su pestaña y no se pueden incluir.</li>
    <li><b>Números compartidos:</b> si marcas distintas usan el mismo teléfono, las filas se resaltan en amarillo. Revísalas antes de incluirlas.</li>
    <li><b>Cola de WhatsApp:</b> recorre los móviles incluidos del filtro actual que no tengan <b>WA OK</b>. Envía cada mensaje en WhatsApp y después pulsa <b>Marcar WA OK y seguir</b>.</li>
+   <li><b>Historial de lotes:</b> cada tanda que aporta contactos nuevos queda guardada y tiene su propio .VCF. Los repetidos no se vuelven a guardar.</li>
    <li><b>.VCF y CSV:</b> elige en <b>Exportar</b> todos los contactos activos o solo los de la pestaña visible (respeta la búsqueda).</li>
    <li><b>Conflictos:</b> reúne los teléfonos compartidos, ordenados por número.</li>
    <li><b>Backup JSON:</b> <b>Exportar JSON</b> guarda contactos y ajustes. <b>Importar</b> recupera solo los contactos, no las plantillas ni las reglas.</li>
@@ -191,7 +197,7 @@ const OLD_TPLS=['Hola, {nombre}. Soy de EasyLandX y hago landings y apps web par
 let sel=new Set,queue=[],qtotal=0;
 /* Se lee antes de renombrar la ventana: puede traer un lote enviado desde Maps */
 let incoming=window.name.startsWith('lead-batch:')?window.name.slice(11):'';
-let S={cfg:{...DEF,tpls:[...DEF.tpls]},data:[]},tab='todas';
+let S={cfg:{...DEF,tpls:[...DEF.tpls]},data:[],lots:[]},tab='todas';
 
 const CITIES='A Coruña,Álava,Albacete,Alicante,Almería,Asturias,Ávila,Badajoz,Barcelona,Bilbao,Burgos,Cáceres,Cádiz,Cantabria,Castellón,Ciudad Real,Córdoba,Cuenca,Girona,Granada,Guadalajara,Guipúzcoa,Huelva,Huesca,Jaén,León,Lleida,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Palencia,Pontevedra,La Rioja,Logroño,Salamanca,Segovia,Sevilla,Soria,Tarragona,Teruel,Toledo,Valencia,Valladolid,Vizcaya,Zamora,Zaragoza,Mallorca,Ibiza,Tenerife,Las Palmas,Pamplona,San Sebastián,Santander,Oviedo,Gijón,Vigo,Santiago de Compostela,Marbella,Jerez,Elche,Cartagena,Tres Cantos,Alcobendas,San Sebastián de los Reyes,Colmenar Viejo,Móstoles,Getafe,Leganés,Alcorcón,Fuenlabrada,Parla,Alcalá de Henares,Torrejón de Ardoz,Pozuelo,Las Rozas,Majadahonda,Hospitalet,Badalona,Terrassa,Sabadell,Dos Hermanas'.split(',').sort((a,b)=>b.length-a.length);
 
@@ -320,8 +326,15 @@ function visible(){
  return tab==='conf'?r.sort((a,b)=>a.tel.localeCompare(b.tel)):r;
 }
 const inTab=(c,k)=>k==='todas'||(k==='conf'?c.conf:c.cat===k);
+function renderLots(){
+ const all=[...S.lots].reverse();
+ if(S.data.some(c=>!c.lot))all.push({id:0,name:'Contactos anteriores al historial'});
+ $('lots').innerHTML=all.map(l=>{const x=S.data.filter(c=>(c.lot||0)===l.id),n=x.filter(active).length;
+  return `<div class="row"><span><b>${l.id?'Lote '+l.id+' · ':''}${esc(l.name)}</b><br><small>${l.at?new Date(l.at).toLocaleString('es-ES')+' · ':''}${x.length} contactos, ${n} activos</small></span><button data-a="lotvcf" data-lot="${l.id}" ${n?'':'disabled'}>Descargar .VCF</button></div>`}).join('')||'<p>Todavía no hay lotes.</p>';
+}
 function render(){
  evaluate();
+ renderLots();
  const T={todas:['Todas',()=>true],apta:['Aptas'],revisar:['Revisar'],dup:['Duplicados'],desc:['Descartadas'],conf:['Conflictos']};
  $('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'main':''}" aria-pressed="${k===tab}">${v[0]} (${S.data.filter(c=>inTab(c,k)).length})</button>`).join('');
  $('count').textContent=S.data.filter(active).length;
@@ -365,7 +378,7 @@ async function load(){
  try{a=await idb('readonly',s=>s.get('state'))}catch{}
  try{b=JSON.parse(localStorage.getItem(KEY))}catch{}
  const x=(b?.at||0)>(a?.at||0)?b:a;
- if(x){S={cfg:{...S.cfg,...x.cfg},data:x.data||[],at:x.at}}
+ if(x){S={cfg:{...S.cfg,...x.cfg},data:x.data||[],lots:x.lots||[],at:x.at}}
 }
 
 let tm;
@@ -398,12 +411,16 @@ function findTwin(c){
   return !!(t||tel)||!host(o.web)||!host(c.web)||host(o.web)===host(c.web);
  });
 }
-function add(items){
- let id=Math.max(0,...S.data.map(c=>c.id)),n=0,m=0,r=0;
+function add(items,name,saved){
+ let id=Math.max(0,...S.data.map(c=>c.id)),lid=Math.max(0,...S.lots.map(l=>l.id)),n=0,m=0,r=0;
+ const nuevos=new Map;
  for(const c of items){
   const old=findTwin(c);
   if(old){merge(old,c)?m++:r++;continue}
-  S.data.push({...c,id:++id});n++;
+  /* Solo se crea lote si aporta contactos nuevos; al restaurar una copia se conservan los suyos */
+  const k=saved?c.lot||0:0;
+  if(!nuevos.has(k)){const o=saved?.find(l=>l.id===k),L={id:++lid,at:o?.at||Date.now(),name:o?.name||name};S.lots.push(L);nuevos.set(k,L.id)}
+  S.data.push({...c,id:++id,lot:nuevos.get(k)});n++;
  }
  render();save();
  toast(`${n} añadidos, ${m} completados, ${r} repetidos omitidos`);
@@ -424,14 +441,25 @@ function csv(){
  const body=rows.map(c=>[c.n,c.tel.slice(1),c.city,c.ni,c.web,c.note,{apta:'Apta',revisar:'Revisar',desc:'Descartada'}[c.cat],c.wa?'Sí':'No',/^\+34[67]/.test(c.tel)?'https://wa.me/'+c.tel.slice(1):'']);
  copy([head,...body].map(x=>x.map(cell).join(';')).join('\r\n'),`CSV copiado: ${rows.length} contactos`);
 }
-function vcf(){
- const rows=exportRows();
+const lotOf=c=>{const l=S.lots.find(x=>x.id===c.lot);return l?{lotName:l.name,lotAt:l.at}:{}};
+function noteOf(c){
+ const l=lotOf(c);
+ return ['Lead EasyLandX',c.note,c.web,c.wa?'WA OK':'',
+  c.ni&&'Nicho: '+c.ni,c.city&&'Ciudad: '+c.city,
+  'Estado: '+({apta:'Apta',revisar:'Revisar',desc:'Descartada'}[c.cat]||c.cat)+' ('+c.why+')',
+  l.lotName&&'Lote '+c.lot+': '+l.lotName+', '+new Date(l.lotAt).toLocaleDateString('es-ES'),
+  'Mensaje: '+message(c)].filter(Boolean).join(' · ');
+}
+function vcf(rows=exportRows(),tag=''){
  if(!rows.length)return toast('No hay contactos incluidos para exportar');
- download('lead-'+new Date().toISOString().slice(0,10)+'.vcf',rows.map(c=>[
+ download('lead-'+tag+new Date().toISOString().slice(0,10)+'.vcf',rows.map(c=>[
  'BEGIN:VCARD','VERSION:3.0',`N:;${vesc(c.n)};;;`,`FN:${vesc(c.n)}`,`ORG:${vesc(c.n)}`,
  `TEL;TYPE=${/^\+34[67]/.test(c.tel)?'CELL,VOICE,WA':'WORK,VOICE'}:${c.tel}`,
  `ADR;TYPE=WORK:;;;${vesc(c.city)};;;España`,
- `NOTE:${vesc(['Lead EasyLandX',c.note,c.web,c.wa?'WA OK':''].filter(Boolean).join(' · '))}`,
+ c.ni?`TITLE:${vesc(c.ni)}`:'',
+ `NOTE:${vesc(noteOf(c))}`,
+ /* Ficha completa: el móvil la ignora y Lead la recupera al importar */
+ `X-LEAD:${vesc(JSON.stringify({...clean(c),...lotOf(c)}))}`,
  host(c.web)?`URL:${vesc(c.web)}`:'','END:VCARD'].filter(Boolean).join('\r\n')).join('\r\n')+'\r\n','text/vcard;charset=utf-8');
 }
 function readVcf(text){
@@ -447,6 +475,10 @@ function readVcf(text){
    f[k]=k==='TEL'&&f[k]?f[k]+'/'+v:v;
    if(k==='URL'&&v.trim())urls.push(un(v));
   }
+  if(f['X-LEAD']){try{
+   const j=JSON.parse(f['X-LEAD'].trim().replace(/\\(.)/g,(_,ch)=>ch==='n'?'\n':ch));
+   return {...clean(j),lotName:str(j.lotName),lotAt:+j.lotAt||0};
+  }catch{}}
   const full=un(f.NOTE||''),parts=full.split(' · ').map(x=>x.trim()).filter(Boolean);
   const inNote=(full.match(/sin[_ ]?web|(?:https?:\/\/|www\.)[^\s·]+/i)||[])[0]||parts.find(x=>!/\s/.test(x)&&!/.@/.test(x)&&isWeb(x))||'';
   /* Si hay varias direcciones, manda el dominio propio */
@@ -456,7 +488,7 @@ function readVcf(text){
  }).filter(c=>c.n);
 }
 const str=v=>typeof v==='string'?v:'';
-const clean=c=>({n:str(c.n),raw:str(c.raw),web:str(c.web),city:str(c.city),note:str(c.note),ni:str(c.ni),msg:str(c.msg),inc:typeof c.inc==='boolean'?c.inc:null,wa:!!c.wa,h:!!c.h});
+const clean=c=>({n:str(c.n),raw:str(c.raw),web:str(c.web),city:str(c.city),note:str(c.note),ni:str(c.ni),msg:str(c.msg),lot:+c.lot||0,inc:typeof c.inc==='boolean'?c.inc:null,wa:!!c.wa,h:!!c.h});
 
 const SAMPLE=`Peluquería Ana | 612 345 678 | SIN_WEB | Tres Cantos
 Barbería Norte | 34 722 11 22 33 | instagram.com/barberianorte | Madrid
@@ -469,7 +501,7 @@ Taller Paco | 918 000 222 | SIN_WEB | Alcobendas`;
 
 function ingest(x){
  x.forEach(c=>{c.ni=$('niche').value.trim();c.city=c.city||$('city').value.trim()});
- add(x);
+ add(x,[$('niche').value.trim(),$('city').value.trim()].filter(Boolean).join(' · ')||'Pegado');
 }
 function step(){
  const c=S.data.find(x=>x.id===queue[0]);
@@ -580,7 +612,7 @@ const ACT={
  csv,
  json(){download('lead-backup.json',JSON.stringify({app:'lead',...S},null,2),'application/json')},
  import(){$('file').click()},
- reset(){if(!confirm('¿Borrar todo el histórico? Esta acción no se puede deshacer.'))return;S.data=[];render();save()}
+ reset(){if(!confirm('¿Borrar todo el histórico? Esta acción no se puede deshacer.'))return;S.data=[];S.lots=[];render();save()}
 };
 
 document.addEventListener('click',e=>{
@@ -589,6 +621,7 @@ document.addEventListener('click',e=>{
  const {a,id,tab:t}=el.dataset,c=S.data.find(x=>x.id==id);
  if(t){tab=t;render()}
  else if(el.hasAttribute('data-wa'))el.href=waUrl(c);
+ else if(a==='lotvcf'){const n=+el.dataset.lot;vcf(S.data.filter(x=>(x.lot||0)===n&&active(x)),'lote-'+n+'-')}
  else if(c){
   if(a==='copy')return copy(message(c));
   if(a==='inc')c.inc=!active(c);
@@ -622,8 +655,11 @@ $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
  try{
   const t=await f.text();
-  if(/BEGIN:VCARD/i.test(t.slice(0,200)))add(readVcf(t));
-  else{const j=JSON.parse(t);if(!Array.isArray(j.data))throw 0;add(j.data.map(clean))}
+  if(/BEGIN:VCARD/i.test(t.slice(0,200))){
+   const x=readVcf(t),lots=x.filter(c=>c.lotName).map(c=>({id:c.lot,name:c.lotName,at:c.lotAt}));
+   add(x.map(({lotName,lotAt,...c})=>({...c,lot:lotName?c.lot:0})),f.name,lots);
+  }
+  else{const j=JSON.parse(t);if(!Array.isArray(j.data))throw 0;add(j.data.map(clean),f.name,Array.isArray(j.lots)?j.lots:null)}
  }catch{toast('Archivo no válido: usa un .vcf o un JSON de Lead')}
  e.target.value='';
 };
@@ -638,6 +674,7 @@ const TIPS={
  paste:'Pega lo que hay en el portapapeles y lo procesa de una vez.',
  clear:'Vacía el cuadro de entrada. Tus contactos se conservan.',
  sample:'Rellena el cuadro con datos de ejemplo para probar la app.',
+ lotvcf:'Descarga solo los contactos activos de este lote.',
  vcf:'Descarga los contactos activos, según “Exportar”, para la agenda del móvil.',
  csv:'Copia los contactos activos, según “Exportar”, para Excel u hojas de cálculo.',
  json:'Guarda una copia de seguridad de contactos y ajustes.',
