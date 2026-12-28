@@ -311,7 +311,8 @@ function message(c){
  return t.replace(/\{(nombre|ciudad|nicho)\}/g,(_,k)=>v[k]);
 }
 const MOB=/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
-const waUrl=c=>(MOB?'https://wa.me/'+c.tel.slice(1)+'?':'https://web.whatsapp.com/send?phone='+c.tel.slice(1)+'&')+'text='+encodeURIComponent(message(c));
+const waUrl=c=>(MOB?'whatsapp://':'https://web.whatsapp.com/')+'send?phone='+c.tel.slice(1)+'&text='+encodeURIComponent(message(c));
+if(MOB)$('qopen').removeAttribute('target');
 
 function visible(){
  const q=norm($('q').value),qd=$('q').value.replace(/\D/g,'');
@@ -336,7 +337,7 @@ function render(){
 <td><div class="row" style="margin:0">
 <button data-id="${id}" data-a="inc" class="${active(c)?'on':''}" ${c.tel&&c.cat!=='dup'?'':'disabled'}>${active(c)?'Incluido':'Excluido'}</button>
 <button data-id="${id}" data-a="wa" class="${c.wa?'on':''}">WA OK${c.wa?' ✓':''}</button>
-${c.tel?`<a class="btn" data-id="${id}" data-wa href="${esc(waUrl(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>`:''}
+${c.tel?`<a class="btn" data-id="${id}" data-wa href="${esc(waUrl(c))}"${MOB?'':' target="_blank" rel="noopener"'}>Abrir WhatsApp</a>`:''}
 <button data-id="${id}" data-a="copy">Copiar mensaje</button></div>
 <details><summary>Vista previa del mensaje</summary><textarea data-id="${id}" data-k="msg" aria-label="Mensaje">${esc(message(c))}</textarea></details></td></tr>`}).join('');
 }
