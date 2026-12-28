@@ -95,6 +95,15 @@ button:disabled{background:#eee9da;border-color:#eee9da;color:#6b6758;cursor:def
 header{border-bottom:8px solid #f26b3a}
 section,details.panel{border-top-color:#f26b3a}
 summary{color:var(--pri)}
+.hright{align-items:center;flex-wrap:wrap}
+.tools{display:flex;gap:10px}
+.tools>*{width:42px;height:42px;flex:0 0 42px;margin:0;padding:0;border-radius:50%;display:grid;place-items:center}
+#share{background:#25d366}#share svg{width:24px;height:24px;fill:#fff}
+#pro{background:#fff;border:2px solid #1d1b22;font-size:1.2rem;line-height:1}
+body.pro #pro{background:#faff00}
+.tools #info{width:42px;height:42px;flex:0 0 42px;background:#faff00;color:#1d1b22;border:2px solid #1d1b22;font:italic 800 1.25rem/1 Georgia,serif}
+#uilang{background:#fff;border:2px solid #1a73e8;overflow:hidden;line-height:0}#uilang svg{width:100%;height:100%;display:block}
+#upg input{width:100%}
 </style>
 </head>
 <body>
@@ -102,7 +111,10 @@ summary{color:var(--pri)}
  <div class="brand"><img src="icons/icon.svg" alt="" width="64" height="64"><div><h1>Lead</h1><span>Prospectos limpios, listos para WhatsApp</span></div></div>
  <div class="hright">
   <div><span id="count">0</span>contactos activos</div>
+  <div class="tools"><a id="share" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a>
+  <button type="button" id="pro" aria-haspopup="dialog">⭐</button>
   <button type="button" id="info" data-a="help" aria-label="Instrucciones y avisos" aria-haspopup="dialog">i</button>
+  <button type="button" id="uilang"></button></div>
  </div>
 </header>
 
@@ -212,6 +224,7 @@ summary{color:var(--pri)}
   </ul>
  </div>
 </dialog>
+<dialog id="upg" aria-labelledby="upgT"></dialog>
 <div id="toast" role="status"></div>
 
 <script>
@@ -483,6 +496,7 @@ function noteOf(c){
   'Mensaje: '+message(c)].filter(Boolean).join(' · ');
 }
 function vcf(rows=exportRows(),tag=''){
+ if(!isPro())return openUpg();
  if(!rows.length)return toast('No hay contactos incluidos para exportar');
  download('lead-'+tag+new Date().toISOString().slice(0,10)+'.vcf',rows.map(c=>[
  'BEGIN:VCARD','VERSION:3.0',`N:;${vesc(c.n)};;;`,`FN:${vesc(c.n)}`,`ORG:${vesc(c.n)}`,
@@ -631,8 +645,8 @@ const ACT={
  async snippet(){await copy(code());toast('Snippet copiado. Pégalo en la consola de Maps (F12)')},
  incApt(){visible().forEach(c=>{if(c.cat==='apta'&&c.tel)c.inc=true});render();save()},
  excSel(){const x=visible().filter(c=>sel.has(c.id));if(!x.length)return toast('Selecciona alguna fila');x.forEach(c=>c.inc=false);sel.clear();render();save()},
- links(){const x=visible().filter(c=>active(c)&&/^\+34[67]/.test(c.tel));if(!x.length)return toast('No hay móviles incluidos en este filtro');copy(x.map(c=>c.n+': https://wa.me/'+c.tel.slice(1)).join('\n'));},
- queue(){queue=visible().filter(c=>active(c)&&!c.wa&&/^\+34[67]/.test(c.tel)).map(c=>c.id);if(!queue.length)return toast('No quedan móviles incluidos sin WA OK');qtotal=queue.length;step();$('dlg').showModal()},
+ links(){if(!isPro())return openUpg();const x=visible().filter(c=>active(c)&&/^\+34[67]/.test(c.tel));if(!x.length)return toast('No hay móviles incluidos en este filtro');copy(x.map(c=>c.n+': https://wa.me/'+c.tel.slice(1)).join('\n'));},
+ queue(){if(!isPro())return openUpg();queue=visible().filter(c=>active(c)&&!c.wa&&/^\+34[67]/.test(c.tel)).map(c=>c.id);if(!queue.length)return toast('No quedan móviles incluidos sin WA OK');qtotal=queue.length;step();$('dlg').showModal()},
  qok(){const c=S.data.find(x=>x.id===queue[0]);if(c){c.wa=true;save()}queue.shift();render();step()},
  qskip(){queue.shift();step()},
  qclose(){$('dlg').close()},
@@ -644,7 +658,7 @@ const ACT={
  csv,
  json(){download('lead-backup.json',JSON.stringify({app:'lead',...S},null,2),'application/json')},
  import(){$('file').click()},
- reset(){if(!confirm('¿Borrar todo el histórico? Esta acción no se puede deshacer.'))return;S.data=[];S.lots=[];render();save()}
+ reset(){if(!confirm(TT('¿Borrar todo el histórico? Esta acción no se puede deshacer.','Delete all history? This cannot be undone.')))return;S.data=[];S.lots=[];render();save()}
 };
 
 document.addEventListener('click',e=>{
@@ -763,6 +777,73 @@ document.addEventListener('click',e=>{if(held&&target(e)){e.preventDefault();e.s
 document.addEventListener('contextmenu',e=>{if(target(e)&&!tip.hidden&&held)e.preventDefault()});
 document.addEventListener('scroll',hideTip,true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+
+/* ---------- Pro, compartir e idioma (como en Dropz) ---------- */
+const STRIPE='https://buy.stripe.com/4gM5kC4M784T5YO6s00Jq0s',PRO_CODE='lead';
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+let mem=false,lang=get('lead_lang')||(/^es/i.test(navigator.language)?'es':'en');
+const isPro=()=>mem||get('lead_pro')==='1';
+const TT=(es,en)=>lang==='es'?es:en;
+const FLAG = {
+es:`<svg viewBox="0 0 750 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="750" height="500" fill="#c60b1e"/><rect y="125" width="750" height="250" fill="#ffc400"/></svg>`,
+en:`<svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="3"/><path d="M30 0V30M0 15H60" stroke="#fff" stroke-width="10"/><path d="M30 0V30M0 15H60" stroke="#c8102e" stroke-width="6"/></svg>`};
+function renderUpg(msg=''){
+ $('upg').innerHTML=`<h2 id="upgT">${isPro()?'Lead Pro ✓':TT('Hazte Pro','Upgrade to Pro')}</h2>`+(isPro()
+ ?`<p>${TT('Pro está activo en este navegador.','Pro is active in this browser.')}</p>`
+ :`<p>${TT('Pro desbloquea la descarga .VCF, la cola de WhatsApp y copiar todos los enlaces WA.','Pro unlocks .VCF downloads, the WhatsApp queue and copying all WA links.')}</p>
+ <p><a class="btn main" href="${STRIPE}" target="_blank" rel="noopener">${TT('Pagar con Stripe','Pay with Stripe')}</a></p>
+ <label for="ucode">${TT('¿Ya tienes un código?','Already have a code?')}</label><input id="ucode" autocapitalize="none" autocomplete="off">
+ <p role="status">${msg}</p><button type="button" id="uGo">${TT('Activar','Activate')}</button>`)+` <button type="button" id="uX">${TT('Cerrar','Close')}</button>`;
+}
+function openUpg(){renderUpg();if(!$('upg').open)$('upg').showModal()}
+function unlock(v){if(String(v||'').trim().toLowerCase()!==PRO_CODE)return false;mem=true;put('lead_pro','1');refreshPro();return true}
+function refreshPro(){document.body.classList.toggle('pro',isPro());$('pro').title=isPro()?'Lead Pro ✓':TT('Hazte Pro','Upgrade to Pro');$('pro').setAttribute('aria-label',$('pro').title)}
+const tryCode=()=>{if(unlock($('ucode').value))renderUpg();else renderUpg(TT('Ese código no es válido.','That code is not valid.'))};
+$('pro').onclick=openUpg;
+$('upg').onclick=e=>{if(e.target.id==='uGo')tryCode();if(e.target.id==='uX'||e.target===$('upg'))$('upg').close()};
+$('upg').onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='ucode'){e.preventDefault();tryCode()}};
+
+function shareLink(){
+ const a=$('share'),t=encodeURIComponent(TT('Prospectos limpios, listos para WhatsApp, con Lead:','Clean prospects, ready for WhatsApp, with Lead:')+' https://easylandx.github.io/lead/');
+ a.href=(MOB?'whatsapp://':'https://web.whatsapp.com/')+'send?text='+t;
+ if(!MOB){a.target='_blank';a.rel='noopener'}
+ a.title=TT('Compartir por WhatsApp','Share on WhatsApp');a.setAttribute('aria-label',a.title);
+}
+const EN=new Map([["Prospectos limpios, listos para WhatsApp", "Clean prospects, ready for WhatsApp"], ["contactos activos", "active contacts"], ["Instrucciones y avisos", "Instructions and notices"], ["Nicho (p. ej. doulas)", "Niche (e.g. doulas)"], ["Nicho o consulta", "Niche or search"], ["Ciudad o zona (p. ej. Sevilla)", "City or area (e.g. Sevilla)"], ["Ciudad o zona", "City or area"], ["Abrir Maps", "Open Maps"], ["Modo", "Mode"], ["Rápido (sin abrir fichas)", "Fast (no listings opened)"], ["Profundo (abre fichas)", "Deep (opens listings)"], ["Pasos (0 = hasta el final)", "Steps (0 = to the end)"], ["Copiar snippet F12", "Copy F12 snippet"], ["Arrastra LeadGrab a marcadores. Si cambias modo o pasos, arrástralo de nuevo. El nicho y la ciudad se asignan a los lotes que proceses.", "Drag LeadGrab to your bookmarks. Drag it again if you change mode or steps. Niche and city are assigned to the batches you process."], ["Pega la tanda (Nombre | Teléfono | Web/Estado)", "Paste the batch (Name | Phone | Web/Status)"], ["Procesar lote", "Process batch"], ["Pegar y procesar", "Paste and process"], ["Limpiar entrada", "Clear input"], ["Cargar ejemplo", "Load example"], ["Auto-procesar al pegar", "Auto-process on paste"], ["Auto-limpiar tras procesar", "Auto-clear after processing"], ["Reglas de filtrado", "Filter rules"], ["Aceptar móviles (6XX / 7XX)", "Accept mobiles (6XX / 7XX)"], ["Aceptar fijos (8XX / 9XX)", "Accept landlines (8XX / 9XX)"], ["Dominios que cuentan como “sin web propia”", "Domains that count as “no own website”"], ["Palabras que bloquean alojamientos y OTAs", "Words that block lodging and OTAs"], ["Plantillas de outreach", "Outreach templates"], ["Directa", "Direct"], ["Demo primero", "Demo first"], ["Muy corta", "Very short"], ["Plantilla", "Template"], ["Texto de la plantilla", "Template text"], ["Variables: {nombre}, {ciudad}, {nicho}", "Variables: {nombre}, {ciudad}, {nicho}"], ["Historial de lotes", "Batch history"], ["Todavía no hay lotes.", "No batches yet."], ["Contactos anteriores al historial", "Contacts from before the history"], ["Buscar por nombre, teléfono o ciudad", "Search by name, phone or city"], ["Buscar", "Search"], ["Exportar", "Export"], ["Todos los activos", "All active"], ["Solo la pestaña visible", "Visible tab only"], ["Descargar .VCF", "Download .VCF"], ["Copiar CSV", "Copy CSV"], ["Exportar JSON", "Export JSON"], ["Importar JSON/VCF", "Import JSON/VCF"], ["Resetear BD", "Reset database"], ["Seleccionar visibles", "Select visible"], ["Seleccionar", "Select"], ["Incluir aptas", "Include eligible"], ["Excluir seleccionadas", "Exclude selected"], ["Copiar todos los WA", "Copy all WA links"], ["Abrir cola WhatsApp", "Open WhatsApp queue"], ["Negocio", "Business"], ["Ciudad / Provincia", "City / Province"], ["Ciudad/Provincia", "City/Province"], ["Nombre", "Name"], ["Nota", "Note"], ["Estado", "Status"], ["Acciones", "Actions"], ["Todas", "All"], ["Aptas", "Eligible"], ["Apta", "Eligible"], ["Revisar", "Review"], ["Duplicados", "Duplicates"], ["Duplicado", "Duplicate"], ["Descartadas", "Discarded"], ["Descartada", "Discarded"], ["Descartada (WEB)", "Discarded (WEB)"], ["Conflictos", "Conflicts"], ["Incluido", "Included"], ["Excluido", "Excluded"], ["Abrir WhatsApp", "Open WhatsApp"], ["Copiar mensaje", "Copy message"], ["Copiar mensaje (C)", "Copy message (C)"], ["Vista previa del mensaje", "Message preview"], ["Mensaje", "Message"], ["Marcar WA OK y seguir", "Mark WA OK and continue"], ["Saltar", "Skip"], ["Cerrar", "Close"], ["Copiado", "Copied"], ["Copiado ✓", "Copied ✓"], ["Duplicado de un registro anterior", "Duplicate of an earlier record"], ["Alojamiento / OTA", "Lodging / OTA"], ["SIN_TEL o teléfono no válido", "SIN_TEL or invalid phone"], ["Teléfono móvil", "Mobile phone"], ["Teléfono fijo", "Landline"], ["Histórico importado", "Imported history"], ["Web propia", "Own website"], ["Solo redes o subdominio", "Social or subdomain only"], ["Sin web", "No website"], ["Estado de web sin confirmar", "Website status unconfirmed"], ["Número compartido entre marcas", "Number shared between brands"], ["No hay resultados con este filtro.", "No results for this filter."], ["Pega una tanda o pulsa “Cargar ejemplo” para empezar.", "Paste a batch or tap “Load example” to start."], ["Pega primero una tanda", "Paste a batch first"], ["Pega con Ctrl+V o manteniendo pulsado el cuadro", "Paste with Ctrl+V or press and hold the box"], ["Escribe un nicho o una ciudad", "Type a niche or a city"], ["Snippet copiado. Pégalo en la consola de Maps (F12)", "Snippet copied. Paste it in the Maps console (F12)"], ["Arrastra LeadGrab a la barra de marcadores", "Drag LeadGrab to the bookmarks bar"], ["Selecciona alguna fila", "Select a row"], ["No hay móviles incluidos en este filtro", "No included mobiles in this filter"], ["No quedan móviles incluidos sin WA OK", "No included mobiles left without WA OK"], ["Cola terminada", "Queue finished"], ["No hay contactos incluidos para exportar", "No included contacts to export"], ["No se pudo guardar. Exporta el JSON.", "Could not save. Export the JSON."], ["Sin guardar todavía", "Not saved yet"], ["Archivo no válido: usa un .vcf o un JSON de Lead", "Invalid file: use a .vcf or a Lead JSON"], ["El lote está en el portapapeles: pulsa “Pegar y procesar”", "The batch is on the clipboard: tap “Paste and process”"]]);
+const TIPS_EN={"info": "Opens the instructions and notices.", "book": "Drag it to the bookmarks bar and tap it on Google Maps to capture listings.", "maps": "Opens Google Maps in a new tab with your niche and city.", "snippet": "Copies the extractor to paste in the Maps console (F12).", "process": "Reads the pasted text, adds contacts and completes repeats.", "paste": "Pastes the clipboard and processes it at once.", "clear": "Empties the input box. Your contacts stay.", "sample": "Fills the box with example data.", "lotvcf": "Downloads only this batch’s active contacts.", "vcf": "Downloads active contacts, per “Export”, for your phone book.", "csv": "Copies active contacts, per “Export”, for spreadsheets.", "json": "Saves a backup of contacts and settings.", "import": "Adds contacts from a Lead JSON or VCF file.", "reset": "Deletes all history. It asks first; export the JSON before.", "incApt": "Includes all eligible records in this view.", "excSel": "Excludes the rows you ticked.", "links": "Copies WhatsApp links for included mobiles in this view.", "queue": "Goes one by one through included mobiles without WA OK.", "qopen": "Opens the chat with the message written. You send it.", "qcopy": "Copies the message without opening a tab. Shortcut: C.", "qok": "Marks this contact WA OK and moves on.", "qskip": "Moves on and leaves this one pending.", "qclose": "Closes the queue. WA OK marks are kept.", "copy": "Copies this contact’s message.", "close": "Closes this window."};
+const HELP_EN="<h3>Step by step</h3><ol><li>Type niche and city and tap <b>Open Maps</b>.</li><li>On the Maps tab, tap <b>LeadGrab</b> in your bookmarks, or paste the snippet in the console (<b>F12</b>).</li><li>When done, tap <b>Enviar a Lead</b>, or return to <b>Lead</b> and use <b>Paste and process</b>.</li></ol>\n<h3>Before you use it</h3><div class=\"alert\"><ul><li><b>Deep mode:</b> slower but more reliable. In Fast mode a listing without a website button is marked <b>SIN_WEB</b> even if it may have one, so check before writing.</li><li><b>City:</b> the top bar value is assigned to records without a city. Change or clear it when you change area.</li><li><b>Nothing captured:</b> Google changes Maps often. Send us the error or describe what you see.</li><li><b>Google terms:</b> automated extraction from Maps is not allowed, and you may get captchas or limits. Keep batches small.</li></ul></div>\n<h3>Quick summary</h3><ul><li><b>Button tips:</b> hover, or press and hold on a phone.</li><li><b>Duplicates:</b> they have their own tab and cannot be included.</li><li><b>Shared numbers:</b> rows are highlighted yellow; check them first.</li><li><b>WhatsApp queue (Pro):</b> send each message, then tap <b>Mark WA OK and continue</b>.</li><li><b>.VCF (Pro) and CSV:</b> choose all active contacts or the visible tab.</li><li><b>Backup:</b> <b>Export JSON</b> saves contacts and settings. Import restores contacts only.</li></ul>",HELP_ES=$('help').querySelector('.hbody').innerHTML;
+for(const[k,v]of Object.entries(TIPS_EN))if(TIPS[k])EN.set(TIPS[k],v);
+for(const[k,v]of Object.entries({todas:'Shows all contacts.',apta:'No own website and a valid phone.',revisar:'Records to check before including.',dup:'Repeated records; left out of sends.',desc:'Outside your rules: own website, no phone, lodging…',conf:'Different businesses sharing a phone.'}))EN.set(TABTIPS[k],v);
+const RX=[[/^(Todas|Aptas|Revisar|Duplicados|Descartadas|Conflictos) \((\d+)\)$/,(m,a,n)=>EN.get(a)+` (${n})`],
+[/^(\d+) añadidos, (\d+) completados, (\d+) repetidos omitidos$/,'$1 added, $2 completed, $3 repeats skipped'],
+[/(\d+) contactos, (\d+) activos$/,'$1 contacts, $2 active'],[/^Lote (\d+)/,'Batch $1'],
+[/^Último guardado:/,'Last saved:'],[/ · quedan (\d+)$/,' · $1 left'],[/^CSV copiado: (\d+) contactos$/,'CSV copied: $1 contacts'],
+[/ ⚠ Mismo teléfono en dos marcas$/,' ⚠ Same phone on two brands'],[/^Incluido en exportaciones.*$/,'Included in exports and sends. Tap to exclude.'],[/^Fuera de exportaciones.*$/,'Left out of exports and sends. Tap to include.'],[/^Sin teléfono válido o duplicado.*$/,'No valid phone or duplicate: left out.'],[/^Ya marcado como.*$/,'Marked as contacted. Tap to remove.'],[/^Márcalo cuando.*$/,'Mark it once you have written.']];
+const tr1=s=>{const t=s.trim();if(!t)return s;let r=EN.get(t);if(r===undefined){r=t;for(const[a,b]of RX)r=r.replace(a,b);const w=r.split(' ⚠ ');if(EN.has(w[0]))r=[EN.get(w[0]),...w.slice(1)].join(' ⚠ ')}return r===t?s:s.replace(t,()=>r)};
+const orig=new WeakMap;
+/* Guarda el original en español para poder volver */
+function swap(node,key,val,set){
+ const m=orig.get(node)||{};orig.set(node,m);
+ if(!m[key]||val!==m[key].out)m[key]={es:val,out:val};
+ const out=lang==='en'?tr1(m[key].es):m[key].es;m[key].out=out;if(out!==val)set(out);
+}
+function translate(root){
+ const one=n=>{
+  if(n.nodeType===3){if(!n.parentElement?.closest('script,style,textarea,#qname,#qmsg,#upg,#help .hbody'))swap(n,'t',n.nodeValue,v=>n.nodeValue=v)}
+  else if(n.nodeType===1)for(const a of ['placeholder','aria-label'])if(n.hasAttribute(a)&&!['share','pro','uilang'].includes(n.id))swap(n,a,n.getAttribute(a),v=>n.setAttribute(a,v));
+ };
+ one(root);const w=document.createTreeWalker(root,5);while(w.nextNode())one(w.currentNode);
+}
+new MutationObserver(l=>l.forEach(m=>m.type==='childList'?m.addedNodes.forEach(translate):translate(m.target))).observe(document.body,{subtree:true,childList:true,characterData:true});
+function applyLang(){
+ document.documentElement.lang=lang;
+ $('help').querySelector('.hbody').innerHTML=lang==='es'?HELP_ES:HELP_EN;
+ $('uilang').innerHTML=FLAG[lang==='es'?'en':'es'];$('uilang').title=TT('Switch to English','Cambiar a español');$('uilang').setAttribute('aria-label',$('uilang').title);
+ translate(document.body);shareLink();refreshPro();if($('upg').open)renderUpg();
+}
+$('uilang').onclick=()=>{lang=lang==='es'?'en':'es';put('lead_lang',lang);applyLang()};
+applyLang();
+{const q=new URLSearchParams(location.search);if(q.has('code')){const ok=unlock(q.get('code'));q.delete('code');const s=q.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:'')+location.hash);if(ok)openUpg()}}
 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
