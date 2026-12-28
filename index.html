@@ -11,9 +11,20 @@
 <meta name="apple-mobile-web-app-title" content="Lead">
 <meta name="theme-color" content="#1b2a9b">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="canonical" href="https://easylandx.github.io/lead/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://easylandx.github.io/lead/">
+<meta property="og:image" content="https://easylandx.github.io/lead/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lead: prospectos limpios, listos para WhatsApp">
+<meta name="twitter:card" content="summary_large_image">
 <style>
-:root{color-scheme:light dark;--bg:#eef0f6;--card:#fff;--ink:#0d1030;--mut:#4d5275;--line:#c5c9dc;--pri:#1b2a9b;--on:#fff;--ok:#0a6b3d;--warn:#ffe14a;--bad:#a3142a}
-@media(prefers-color-scheme:dark){:root{--bg:#0c0e1f;--card:#171a33;--ink:#f3f4ff;--mut:#b4b8da;--line:#3a3f66;--pri:#aab6ff;--on:#0c0e1f;--ok:#6ee0a5;--bad:#ff94a2}}
+:root{color-scheme:light;--bg:#fff6e3;--card:#fff;--ink:#101a5c;--mut:#4d5585;--line:#f0dca6;--pri:#1b2a9b;--on:#fff;--ok:#1b2a9b;--warn:#ffe14a;--bad:#a3142a}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:1200px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 28px) calc(env(safe-area-inset-right,0px) + 20px) calc(env(safe-area-inset-bottom,0px) + 48px) calc(env(safe-area-inset-left,0px) + 20px)}
 header{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px}
@@ -38,7 +49,7 @@ small{color:var(--mut);display:block;overflow-wrap:anywhere}
 tr.conf td{background:var(--warn);color:#181500}
 tr.conf small,tr.conf .tag,tr.conf summary{color:#181500}
 tr.conf button,tr.conf .btn{background:#fff;color:#1b2a9b;border-color:#1b2a9b}
-tr.conf .on{background:#0a6b3d;color:#fff}
+tr.conf .on{background:#1b2a9b;color:#fff}
 #toast{position:fixed;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);margin:auto;max-width:460px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:8px}
 #toast:empty{display:none}
 #tip{position:fixed;z-index:50;max-width:min(280px,calc(100vw - 16px));background:var(--ink);color:var(--bg);font:500 14px/1.4 system-ui,sans-serif;padding:8px 10px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
@@ -63,11 +74,32 @@ dialog{width:min(520px,calc(100% - 32px));background:var(--card);color:var(--ink
 .hbody ol,.hbody ul{margin:0;padding-left:22px}
 .hbody li{margin-bottom:8px}
 .alert{background:var(--warn);color:#181500;border-radius:8px;padding:12px 14px 4px}
+header{background:var(--pri);color:#fff;border-radius:16px;padding:18px 20px;align-items:center;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{width:64px;height:64px;border:2px solid #fff;border-radius:16px}
+header h1{color:#fff}
+#count{color:var(--warn)}
+#info{background:var(--warn);color:var(--pri);border-color:var(--warn)}
+.on{background:var(--warn);border-color:var(--pri);color:var(--pri)}
+section,details.panel{border-top:4px solid var(--warn)}
+th{background:var(--warn);color:var(--pri)}
+.main:hover{box-shadow:0 0 0 3px var(--warn)}
+#toast,#tip{background:var(--pri);color:#fff}
+/* Color por función: naranja = acción clave, azul = navegar, amarillo = marcar y copiar, rojo = borrar */
+[data-a=process],[data-a=paste],[data-a=vcf],[data-a=lotvcf],[data-a=queue],[data-wa],#qopen,[data-a=qok]{background:#c4470f;border-color:#c4470f;color:#fff}
+[data-a=maps],#book{background:var(--pri);border-color:var(--pri);color:#fff}
+[data-a=copy],[data-a=qcopy],[data-a=snippet],[data-a=csv],[data-a=links],[data-a=json],[data-a=import],[data-a=incApt]{background:var(--warn);border-color:var(--warn);color:var(--pri)}
+[data-a=reset],[data-a=clear],[data-a=excSel]{background:#fff;border-color:var(--bad);color:var(--bad)}
+tr.conf [data-wa]{background:#c4470f;border-color:#c4470f;color:#fff}
+button:disabled{background:#eee9da;border-color:#eee9da;color:#6b6758;cursor:default}
+header{border-bottom:8px solid #f26b3a}
+section,details.panel{border-top-color:#f26b3a}
+summary{color:var(--pri)}
 </style>
 </head>
 <body>
 <header>
- <div><h1>Lead</h1><span>Prospectos limpios, listos para WhatsApp</span></div>
+ <div class="brand"><img src="icons/icon.svg" alt="" width="64" height="64"><div><h1>Lead</h1><span>Prospectos limpios, listos para WhatsApp</span></div></div>
  <div class="hright">
   <div><span id="count">0</span>contactos activos</div>
   <button type="button" id="info" data-a="help" aria-label="Instrucciones y avisos" aria-haspopup="dialog">i</button>
@@ -732,19 +764,7 @@ document.addEventListener('contextmenu',e=>{if(target(e)&&!tip.hidden&&held)e.pr
 document.addEventListener('scroll',hideTip,true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
 
-/* PWA: icono y manifest generados aquí mismo */
-(()=>{
- const cv=document.createElement('canvas');cv.width=cv.height=512;
- const g=cv.getContext('2d');g.fillStyle='#1b2a9b';g.fillRect(0,0,512,512);
- g.fillStyle='#fff';g.fillRect(160,112,72,288);g.fillRect(160,328,208,72);
- g.fillStyle='#ffe14a';g.fillRect(296,112,72,72);
- const png=cv.toDataURL(),base=location.href.split(/[?#]/)[0];
- const svg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="#1b2a9b" d="M0 0h512v512H0z"/><path fill="#fff" d="M160 112h72v216h136v72H160z"/><path fill="#ffe14a" d="M296 112h72v72h-72z"/></svg>');
- const man={name:'Lead',short_name:'Lead',description:'Filtra lotes de prospectos, elimina duplicados y exporta contactos .vcf listos para WhatsApp y la agenda del móvil.',start_url:base,scope:new URL('.',base).href,display:'standalone',background_color:'#1b2a9b',theme_color:'#1b2a9b',icons:[{src:png,sizes:'512x512',type:'image/png'},{src:svg,sizes:'any',type:'image/svg+xml'}]};
- for(const [rel,href] of [['icon',svg],['apple-touch-icon',png],['manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify(man))]]){
-  const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);
- }
-})();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function fill(){
  ['fixed','movil','autopaste','autoclear'].forEach(k=>$(k).checked=S.cfg[k]);
