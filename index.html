@@ -565,6 +565,13 @@ function step(){
  $('qprog').textContent=(qtotal-queue.length+1)+' / '+qtotal;showSaved();$('qcopy').textContent='Copiar mensaje (C)';
  $('qname').textContent=c.n;$('qinfo').textContent=c.tel+' · quedan '+queue.length;$('qmsg').textContent=message(c);$('qopen').href=waUrl(c);$('qopen').textContent=waLabel(c);
 }
+/* Al abrir WhatsApp se marca WA OK solo. Sin render(): quitar el enlace pulsado anularía la apertura. */
+function markWa(c){
+ if(!c||c.wa)return;
+ c.wa=true;save();
+ const b=document.querySelector(`button[data-a="wa"][data-id="${c.id}"]`);
+ if(b){b.className='on';b.textContent='WA OK ✓';if(b.title)b.title='Ya marcado como contactado. Pulsa para quitar la marca.'}
+}
 function fromHash(){
  const h=location.hash;
  if(h!=='#batch-wn'&&!h.startsWith('#batch='))return;
@@ -677,7 +684,7 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('button,[data-wa]');if(!el)return;
  const {a,id,tab:t}=el.dataset,c=S.data.find(x=>x.id==id);
  if(t){tab=t;render()}
- else if(el.hasAttribute('data-wa'))el.href=waUrl(c);
+ else if(el.hasAttribute('data-wa')){el.href=waUrl(c);markWa(c)}
  else if(a==='lotvcf'){const n=+el.dataset.lot;vcf(S.data.filter(x=>(x.lot||0)===n&&active(x)),'lote-'+n+'-')}
  else if(c){
   if(a==='copy')return copy(message(c));
@@ -693,6 +700,7 @@ document.addEventListener('change',e=>{
  if(k){const c=S.data.find(x=>x.id==id);c[k]=v;if(k==='n'||k==='city')render();save()}
 });
 $('q').oninput=render;
+$('qopen').addEventListener('click',()=>markWa(S.data.find(x=>x.id===queue[0])));
 $('dlg').addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){e.preventDefault();ACT.qcopy()}});
 /* Cierre al pulsar fuera: solo si la pulsación empieza y termina en el fondo */
 let out=false;
