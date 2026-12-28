@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lead · EasyLandX</title>
+<meta name="theme-color" content="#1b2a9b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;--bg:#eef0f6;--card:#fff;--ink:#0d1030;--mut:#4d5275;--line:#c5c9dc;--pri:#1b2a9b;--on:#fff;--ok:#0a6b3d;--warn:#ffe14a;--bad:#a3142a}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0e1f;--card:#171a33;--ink:#f3f4ff;--mut:#b4b8da;--line:#3a3f66;--pri:#aab6ff;--on:#0c0e1f;--ok:#6ee0a5;--bad:#ff94a2}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1200px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 28px) calc(env(safe-area-inset-right,0px) + 20px) calc(env(safe-area-inset-bottom,0px) + 48px) calc(env(safe-area-inset-left,0px) + 20px)}
+header{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px}
+h1{margin:0;font-size:56px;line-height:1;letter-spacing:-.05em;color:var(--pri)}
+#count{font-size:40px;font-weight:800;display:block;text-align:right;line-height:1}
+section,details.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+textarea,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px;max-width:100%}
+textarea{width:100%;min-height:110px}
+button,.btn{font:inherit;font-weight:600;cursor:pointer;border:2px solid var(--pri);border-radius:6px;background:transparent;color:var(--pri);padding:8px 12px;text-decoration:none;display:inline-block}
+.main{background:var(--pri);color:var(--on)}
+.on{background:var(--ok);border-color:var(--ok);color:var(--card)}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.row input[type=search]{flex:1;min-width:200px}
+label{display:block;margin-top:10px;font-weight:600}
+summary{cursor:pointer;font-weight:700}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--line)}
+td input{width:100%;min-width:100px}
+small{color:var(--mut);display:block;overflow-wrap:anywhere}
+.tag{font-weight:800}.apta{color:var(--ok)}.desc{color:var(--bad)}
+tr.conf td{background:var(--warn);color:#181500}
+tr.conf small,tr.conf .tag,tr.conf summary{color:#181500}
+tr.conf button,tr.conf .btn{background:#fff;color:#1b2a9b;border-color:#1b2a9b}
+tr.conf .on{background:#0a6b3d;color:#fff}
+#toast{position:fixed;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);margin:auto;max-width:460px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:8px}
+#toast:empty{display:none}
+@media(max-width:760px){
+thead{display:none}table,tbody,tr,td{display:block}table{background:none}
+tr{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}
+td{border:0;padding:6px 12px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>Lead</h1><span>Prospectos limpios, listos para WhatsApp</span></div>
+ <div><span id="count">0</span>contactos activos</div>
+</header>
+
+<section>
+ <label for="raw">Pega la tanda (Nombre | Teléfono | Web/Estado)</label>
+ <textarea id="raw" placeholder="Peluquería Ana | 612 345 678 | SIN_WEB | Tres Cantos"></textarea>
+ <div class="row">
+  <input id="niche" placeholder="Nicho del lote (p. ej. peluquerías)" aria-label="Nicho del lote">
+  <button class="main" data-a="process">Procesar lote</button>
+  <button data-a="paste">Pegar desde portapapeles</button>
+  <button data-a="clear">Limpiar entrada</button>
+  <button data-a="sample">Cargar ejemplo</button>
+ </div>
+</section>
+
+<details class="panel">
+ <summary>Reglas de filtrado</summary>
+ <label><input type="checkbox" id="fixed"> Aceptar fijos (8XX / 9XX)</label>
+ <label for="social">Dominios que cuentan como “sin web propia”</label><textarea id="social"></textarea>
+ <label for="ota">Palabras que bloquean alojamientos y OTAs</label><textarea id="ota"></textarea>
+</details>
+
+<details class="panel">
+ <summary>Plantillas de outreach</summary>
+ <div class="row"><select id="tsel" aria-label="Plantilla"><option value="0">Directa</option><option value="1">Demo primero</option><option value="2">Muy corta</option></select><span>Variables: {nombre}, {ciudad}, {nicho}</span></div>
+ <textarea id="tpl" aria-label="Texto de la plantilla"></textarea>
+</details>
+
+<div class="row" id="tabs"></div>
+<div class="row"><input type="search" id="q" placeholder="Buscar por nombre, teléfono o ciudad" aria-label="Buscar"></div>
+<div class="row">
+ <button class="main" data-a="vcf">Descargar .VCF</button>
+ <button data-a="json">Exportar JSON</button>
+ <button data-a="import">Importar JSON/VCF</button>
+ <button data-a="reset">Resetear BD</button>
+ <input type="file" id="file" accept=".json,.vcf,.vcard" hidden>
+</div>
+<p id="empty"></p>
+<table><thead><tr><th>Negocio</th><th>Ciudad / Provincia</th><th>Nota</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="toast" role="status"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const DEF={fixed:false,niche:'',t:0,
+social:'instagram.com, facebook.com, canva.site, webnode., setmore.com, wa.me, linktr.ee, farmasi., marykay.',
+ota:'vacation rental, casa rural, cottage, airbnb, vrbo, booking, bluepillow',
+tpls:['Hola, {nombre}. Soy de EasyLandX y hago landings y apps web para {nicho} en {ciudad}. Os preparo una demo gratis y, si os encaja, son 48 €, que se pagan al confirmar. Si no os interesa, decídmelo y no vuelvo a escribir.',
+'Hola, {nombre}. Puedo enseñaros gratis cómo quedaría vuestra web para {nicho} en {ciudad}. Si os gusta, son 48 € al confirmar; si no, sin compromiso. ¿Os la preparo? Si preferís que no escriba más, decídmelo.',
+'Hola, {nombre}: demo gratis de vuestra landing o PWA; 48 € solo si la confirmáis. ¿La preparo? Si no, decídmelo y no insisto.']};
+let S={cfg:{...DEF,tpls:[...DEF.tpls]},data:[]},tab='todas';
+
+const CITIES='A Coruña,Álava,Albacete,Alicante,Almería,Asturias,Ávila,Badajoz,Barcelona,Bilbao,Burgos,Cáceres,Cádiz,Cantabria,Castellón,Ciudad Real,Córdoba,Cuenca,Girona,Granada,Guadalajara,Guipúzcoa,Huelva,Huesca,Jaén,León,Lleida,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Palencia,Pontevedra,La Rioja,Logroño,Salamanca,Segovia,Sevilla,Soria,Tarragona,Teruel,Toledo,Valencia,Valladolid,Vizcaya,Zamora,Zaragoza,Mallorca,Ibiza,Tenerife,Las Palmas,Pamplona,San Sebastián,Santander,Oviedo,Gijón,Vigo,Santiago de Compostela,Marbella,Jerez,Elche,Cartagena,Tres Cantos,Alcobendas,San Sebastián de los Reyes,Colmenar Viejo,Móstoles,Getafe,Leganés,Alcorcón,Fuenlabrada,Parla,Alcalá de Henares,Torrejón de Ardoz,Pozuelo,Las Rozas,Majadahonda,Hospitalet,Badalona,Terrassa,Sabadell,Dos Hermanas'.split(',').sort((a,b)=>b.length-a.length);
+
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const list=s=>s.split(/[,\n]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+const findCity=s=>{const t=' '+norm(s)+' ';return CITIES.find(c=>t.includes(' '+norm(c)+' '))||''};
+const isWeb=s=>/sin[_ ]?web|https?:|www\.|^@|[a-z0-9-]\.[a-z]{2,}(\/|$)/i.test(s);
+const host=s=>(String(s).toLowerCase().match(/(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/)||[])[1]||'';
+
+function phone(raw){
+ let fallback={tel:'',type:''};
+ for(const p of String(raw||'').split(/[\/;,]| o | y /)){
+  let d=p.replace(/\D/g,'').replace(/^00/,'');
+  if(d.length===11&&d.startsWith('34'))d=d.slice(2);
+  if(!/^[6789]\d{8}$/.test(d))continue;
+  const r={tel:'+34'+d,type:/^[67]/.test(d)?'movil':'fijo'};
+  if(r.type==='movil')return r;
+  fallback=r;
+ }
+ return fallback;
+}
+
+function parse(text){
+ const out=[];
+ for(let line of text.split(/\r?\n/)){
+  line=line.trim().replace(/^\||\|$/g,'');
+  if(!line||/^[\s|:-]+$/.test(line))continue;
+  const c=line.split(/[|\t;]/).map(x=>x.trim());
+  if(/^nombre$/i.test(c[0]))continue;
+  const name=c.shift().replace(/^(\d+[.)]|[-*•])\s+/,'');
+  if(!name)continue;
+  const take=f=>{const i=c.findIndex(f);return i<0?'':c.splice(i,1)[0]};
+  const tel=take(x=>/sin[_ ]?tel/i.test(x)||(/^[+\d\s().\/-]+$/.test(x)&&x.replace(/\D/g,'').length>=9))||take(x=>/^(tel|tlf|m[oó]vil)/i.test(x));
+  const web=take(isWeb);
+  let city=findCity(name),extra=[];
+  for(const x of c.filter(Boolean)){
+   const y=x.replace(/^(ciudad|provincia)\s*:\s*/i,''),f=findCity(y);
+   if(f&&(y!==x||norm(y)===norm(f))){city=y}else{if(f&&!city)city=f;extra.push(x)}
+  }
+  out.push({n:name,raw:tel,web,city,note:extra.join(' · '),ni:$('niche').value.trim(),inc:null,wa:false,msg:''});
+ }
+ return out;
+}
+
+function evaluate(){
+ const social=list(S.cfg.social),ota=list(S.cfg.ota).map(norm),names=new Set,tels=new Map;
+ for(const c of S.data){
+  const p=phone(c.raw),n=norm(c.n),h=host(c.web);
+  c.tel=p.tel;c.conf=false;
+  const others=tels.get(p.tel)||[];
+  const same=o=>o.n===n||(' '+o.n+' ').includes(' '+n+' ')||(' '+n+' ').includes(' '+o.n+' ');
+  const blob=' '+norm([c.n,c.note,h].join(' '))+' ';
+  const isSocial=/sin[_ ]?web/i.test(c.web)||/^@/.test(c.web)||social.some(d=>d.endsWith('.')?('.'+h).includes('.'+d):h===d||h.endsWith('.'+d));
+  let r;
+  if(names.has(n)||(p.tel&&others.some(same)))r=['dup','Duplicado de un registro anterior'];
+  else if(ota.some(w=>blob.includes(' '+w+' '))||/(\d\s*€|€\s*\d+)\s*(\/|por |la )\s*noche|per night/i.test(c.n+' '+c.note+' '+c.web))r=['desc','Alojamiento / OTA'];
+  else if(!p.tel)r=['desc','SIN_TEL o teléfono no válido'];
+  else if(p.type==='fijo'&&!S.cfg.fixed)r=['desc','Teléfono fijo'];
+  else if(c.h)r=['apta','Histórico importado'];
+  else if(h&&!isSocial)r=['desc','Web propia'];
+  else if(isSocial)r=['apta',h?'Solo redes o subdominio':'Sin web'];
+  else r=['revisar','Estado de web sin confirmar'];
+  if(p.tel&&r[0]!=='dup'){
+   if(others.length){
+    c.conf=true;others.forEach(o=>o.c.conf=true);
+    if(r[0]==='apta')r=['revisar','Número compartido entre marcas'];
+   }
+   tels.set(p.tel,[...others,{n,c}]);
+  }
+  names.add(n);
+  [c.cat,c.why]=r;
+ }
+ // La primera marca de un número compartido también pasa a revisión
+ S.data.forEach(c=>{if(c.conf&&c.cat==='apta'){c.cat='revisar';c.why='Número compartido entre marcas'}});
+}
+const active=c=>!!c.tel&&c.cat!=='dup'&&(c.inc??c.cat==='apta');
+
+function message(c){
+ if(c.msg)return c.msg;
+ let t=S.cfg.tpls[S.cfg.t];
+ if(!c.city)t=t.replace(/ (en|de) \{ciudad\}/g,'');
+ const v={nombre:c.n,ciudad:c.city,nicho:c.ni||'negocios como el vuestro'};
+ return t.replace(/\{(nombre|ciudad|nicho)\}/g,(_,k)=>v[k]);
+}
+const waUrl=c=>'https://wa.me/'+c.tel.slice(1)+'?text='+encodeURIComponent(message(c));
+
+function render(){
+ evaluate();
+ const T={todas:['Todas',()=>true],apta:['Aptas'],revisar:['Revisar'],dup:['Duplicados'],desc:['Descartadas']};
+ const inTab=(c,k)=>k==='todas'||c.cat===k;
+ $('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'main':''}" aria-pressed="${k===tab}">${v[0]} (${S.data.filter(c=>inTab(c,k)).length})</button>`).join('');
+ $('count').textContent=S.data.filter(active).length;
+ const q=norm($('q').value),qd=$('q').value.replace(/\D/g,'');
+ const vis=S.data.filter(c=>inTab(c,tab)&&(!q||norm(c.n+' '+c.city).includes(q)||(qd&&c.tel.includes(qd))));
+ $('empty').textContent=vis.length?'':S.data.length?'No hay resultados con este filtro.':'Pega una tanda o pulsa “Cargar ejemplo” para empezar.';
+ $('rows').innerHTML=vis.map(c=>{const id=c.id,inp=(k,l)=>`<input data-id="${id}" data-k="${k}" value="${esc(c[k])}" placeholder="${l}" aria-label="${l}">`;
+ return `<tr class="${c.conf?'conf':''}">
+<td>${inp('n','Nombre')}<small>${esc(c.tel||c.raw||'SIN_TEL')}</small><small>${esc(c.web)}</small></td>
+<td>${inp('city','Ciudad/Provincia')}</td>
+<td>${inp('note','Nota')}</td>
+<td><span class="tag ${c.cat}">${{apta:'Apta',revisar:'Revisar',dup:'Duplicado',desc:c.why==='Web propia'?'Descartada (WEB)':'Descartada'}[c.cat]}</span><small>${esc(c.why)}${c.conf?' ⚠ Mismo teléfono en dos marcas':''}</small></td>
+<td><div class="row" style="margin:0">
+<button data-id="${id}" data-a="inc" class="${active(c)?'on':''}" ${c.tel&&c.cat!=='dup'?'':'disabled'}>${active(c)?'Incluido':'Excluido'}</button>
+<button data-id="${id}" data-a="wa" class="${c.wa?'on':''}">WA OK${c.wa?' ✓':''}</button>
+${c.tel?`<a class="btn" data-id="${id}" data-wa href="${esc(waUrl(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>`:''}
+<button data-id="${id}" data-a="copy">Copiar mensaje</button></div>
+<details><summary>Vista previa del mensaje</summary><textarea data-id="${id}" data-k="msg" aria-label="Mensaje">${esc(message(c))}</textarea></details></td></tr>`}).join('');
+}
+
+/* Persistencia: IndexedDB con respaldo en localStorage */
+const KEY='easylandx-lead';
+const idb=(mode,fn)=>new Promise((ok,ko)=>{
+ const o=indexedDB.open(KEY,1);
+ o.onupgradeneeded=()=>o.result.createObjectStore('kv');
+ o.onerror=()=>ko(o.error);
+ o.onsuccess=()=>{const db=o.result,tx=db.transaction('kv',mode),rq=fn(tx.objectStore('kv'));
+  tx.oncomplete=()=>{db.close();ok(rq.result)};tx.onerror=tx.onabort=()=>{db.close();ko(tx.error)}};
+});
+async function save(){
+ const snap=JSON.parse(JSON.stringify(S));snap.at=Date.now();
+ try{await idb('readwrite',s=>s.put(snap,'state'))}
+ catch{try{localStorage.setItem(KEY,JSON.stringify(snap))}catch{toast('No se pudo guardar. Exporta el JSON.')}}
+}
+async function load(){
+ let a,b;
+ try{a=await idb('readonly',s=>s.get('state'))}catch{}
+ try{b=JSON.parse(localStorage.getItem(KEY))}catch{}
+ const x=(b?.at||0)>(a?.at||0)?b:a;
+ if(x){S={cfg:{...S.cfg,...x.cfg},data:x.data||[]}}
+}
+
+let tm;
+function toast(t){$('toast').textContent=t;clearTimeout(tm);tm=setTimeout(()=>$('toast').textContent='',3500)}
+async function copy(t){
+ try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}
+ toast('Mensaje copiado');
+}
+function add(items){
+ let id=Math.max(0,...S.data.map(c=>c.id)),n=0;
+ const key=c=>norm(c.n)+'|'+phone(c.raw).tel+'|'+host(c.web);
+ const seen=new Set(S.data.map(key));
+ for(const c of items){if(seen.has(key(c)))continue;seen.add(key(c));S.data.push({...c,id:++id});n++}
+ render();save();
+ toast(`${n} añadidos, ${items.length-n} repetidos omitidos`);
+}
+
+function download(name,text,type){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+const vesc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/([;,])/g,'\\$1');
+function vcf(){
+ const rows=S.data.filter(active);
+ if(!rows.length)return toast('No hay contactos incluidos');
+ download('lead-'+new Date().toISOString().slice(0,10)+'.vcf',rows.map(c=>[
+ 'BEGIN:VCARD','VERSION:3.0',`N:;${vesc(c.n)};;;`,`FN:${vesc(c.n)}`,`ORG:${vesc(c.n)}`,
+ `TEL;TYPE=${/^\+34[67]/.test(c.tel)?'CELL,VOICE,WA':'WORK,VOICE'}:${c.tel}`,
+ `ADR;TYPE=WORK:;;;${vesc(c.city)};;;España`,
+ `NOTE:${vesc(['Lead EasyLandX',c.note,c.web,c.wa?'WA OK':''].filter(Boolean).join(' · '))}`,
+ host(c.web)?`URL:${vesc(c.web)}`:'','END:VCARD'].filter(Boolean).join('\r\n')).join('\r\n')+'\r\n','text/vcard;charset=utf-8');
+}
+function readVcf(text){
+ const t=text.replace(/\r\n/g,'\n').replace(/\n[ \t]/g,'').replace(/(QUOTED-PRINTABLE[^\n]*?)=\n/gi,'$1');
+ const un=s=>s.replace(/\\n/gi,' ').replace(/\\([;,\\])/g,'$1').trim();
+ return t.split(/BEGIN:VCARD/i).slice(1).map(card=>{
+  const f={};
+  for(const l of card.split('\n')){
+   const i=l.indexOf(':');if(i<0)continue;
+   const head=l.slice(0,i).replace(/^item\d+\./i,''),k=head.split(';')[0].toUpperCase();
+   let v=l.slice(i+1);
+   if(/QUOTED-PRINTABLE/i.test(head)){try{v=decodeURIComponent(v.replace(/%/g,'%25').replace(/=([0-9A-F]{2})/gi,'%$1'))}catch{}}
+   f[k]=k==='TEL'&&f[k]?f[k]+'/'+v:v;
+  }
+  return {n:un(f.FN||f.ORG||(f.N||'').replace(/;+/g,' ')),raw:f.TEL||'',web:un(f.URL||''),city:un((f.ADR||'').split(/(?<!\\);/)[3]||''),note:un(f.NOTE||''),ni:'',inc:null,wa:/WA OK/.test(f.NOTE||''),msg:'',h:true};
+ }).filter(c=>c.n);
+}
+const str=v=>typeof v==='string'?v:'';
+const clean=c=>({n:str(c.n),raw:str(c.raw),web:str(c.web),city:str(c.city),note:str(c.note),ni:str(c.ni),msg:str(c.msg),inc:typeof c.inc==='boolean'?c.inc:null,wa:!!c.wa,h:!!c.h});
+
+const SAMPLE=`Peluquería Ana | 612 345 678 | SIN_WEB | Tres Cantos
+Barbería Norte | 34 722 11 22 33 | instagram.com/barberianorte | Madrid
+Clínica Dental Sol | 655 000 111 | www.dentalsol.es | Sevilla
+Casa Rural El Roble | 699 888 777 | SIN_WEB | Segovia
+Fontanería Ruiz | SIN_TEL | SIN_WEB | Getafe
+Estética Luna | 612345678 | canva.site/luna
+Peluquería Ana | 612 345 678 | SIN_WEB
+Taller Paco | 918 000 222 | SIN_WEB | Alcobendas`;
+
+const ACT={
+ process(){const x=parse($('raw').value);if(!x.length)return toast('Pega primero una tanda');add(x);$('raw').value=''},
+ async paste(){try{$('raw').value=await navigator.clipboard.readText()}catch{$('raw').focus();toast('Mantén pulsado el cuadro y elige Pegar')}},
+ clear(){$('raw').value=''},
+ sample(){$('raw').value=SAMPLE},
+ vcf,
+ json(){download('lead-backup.json',JSON.stringify({app:'lead',...S},null,2),'application/json')},
+ import(){$('file').click()},
+ reset(){if(!confirm('¿Borrar todo el histórico? Esta acción no se puede deshacer.'))return;S.data=[];render();save()}
+};
+
+document.addEventListener('click',e=>{
+ const el=e.target.closest('button,[data-wa]');if(!el)return;
+ const {a,id,tab:t}=el.dataset,c=S.data.find(x=>x.id==id);
+ if(t){tab=t;render()}
+ else if(el.hasAttribute('data-wa'))el.href=waUrl(c);
+ else if(c){
+  if(a==='copy')return copy(message(c));
+  if(a==='inc')c.inc=!active(c);
+  if(a==='wa')c.wa=!c.wa;
+  render();save();
+ }else ACT[a]?.();
+});
+document.addEventListener('change',e=>{
+ const {id,k}=e.target.dataset,v=e.target.value;
+ if(k){const c=S.data.find(x=>x.id==id);c[k]=v;if(k==='n'||k==='city')render();save()}
+});
+$('q').oninput=render;
+['social','ota'].forEach(k=>$(k).onchange=()=>{S.cfg[k]=$(k).value;render();save()});
+$('fixed').onchange=()=>{S.cfg.fixed=$('fixed').checked;render();save()};
+$('tsel').onchange=()=>{S.cfg.t=+$('tsel').value;$('tpl').value=S.cfg.tpls[S.cfg.t];render();save()};
+$('tpl').onchange=()=>{S.cfg.tpls[S.cfg.t]=$('tpl').value;render();save()};
+$('niche').onchange=()=>{S.cfg.niche=$('niche').value;save()};
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const t=await f.text();
+  if(/BEGIN:VCARD/i.test(t.slice(0,200)))add(readVcf(t));
+  else{const j=JSON.parse(t);if(!Array.isArray(j.data))throw 0;add(j.data.map(clean))}
+ }catch{toast('Archivo no válido: usa un .vcf o un JSON de Lead')}
+ e.target.value='';
+};
+
+/* PWA: icono y manifest generados aquí mismo */
+(()=>{
+ const cv=document.createElement('canvas');cv.width=cv.height=512;
+ const g=cv.getContext('2d');g.fillStyle='#1b2a9b';g.fillRect(0,0,512,512);
+ g.fillStyle='#fff';g.fillRect(160,112,72,288);g.fillRect(160,328,208,72);
+ g.fillStyle='#ffe14a';g.fillRect(296,112,72,72);
+ const png=cv.toDataURL(),base=location.href.split(/[?#]/)[0];
+ const svg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="#1b2a9b" d="M0 0h512v512H0z"/><path fill="#fff" d="M160 112h72v216h136v72H160z"/><path fill="#ffe14a" d="M296 112h72v72h-72z"/></svg>');
+ const man={name:'Lead · EasyLandX',short_name:'Lead',start_url:base,scope:new URL('.',base).href,display:'standalone',background_color:'#1b2a9b',theme_color:'#1b2a9b',icons:[{src:png,sizes:'512x512',type:'image/png'},{src:svg,sizes:'any',type:'image/svg+xml'}]};
+ for(const [rel,href] of [['icon',svg],['apple-touch-icon',png],['manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify(man))]]){
+  const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);
+ }
+})();
+
+load().then(()=>{
+ $('fixed').checked=S.cfg.fixed;$('social').value=S.cfg.social;$('ota').value=S.cfg.ota;
+ $('tsel').value=S.cfg.t;$('tpl').value=S.cfg.tpls[S.cfg.t];$('niche').value=S.cfg.niche;
+ render();navigator.storage?.persist?.();
+});
+</script>
+</body>
+</html>
