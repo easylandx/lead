@@ -306,12 +306,8 @@ const COUNTRIES=new Map;
 }
 /* Solo cuenta el país escrito solo o tras la última coma: "Calle México, Madrid" no es México */
 const countryIn=t=>{const parts=String(t||'').split(',');return COUNTRIES.get(norm(parts[parts.length-1]))||''};
-/* Sin servicios externos: España salvo que escribas otro país tras la coma */
-async function resolveCountry(place){
- const direct=countryIn(place);if(direct)return direct;
- /* Algo tras una coma que no es un país ni hay ciudad española: no se adivina */
- return String(place||'').includes(',')&&!findCity(place)?'':'ES';
-}
+/* Sin servicios externos: España salvo que escribas otro país */
+async function resolveCountry(place){return countryIn(place)||'ES'}
 const countryName=cc=>cc?new Intl.DisplayNames([lang],{type:'region'}).of(cc):'';
 let geoTurn=0;
 async function showCountry(){
@@ -327,6 +323,17 @@ function phone(raw,cc){
  let fallback={tel:'',type:''};
  for(const part of String(raw||'').split(/[\/;,]| o | y | or /)){
   const p=part.replace(/[^\d+().\s-]/g,'').trim().replace(/^00/,'+'),d=p.replace(/\D/g,'');
+  /* España: la misma regla de siempre, sin librería */
+  if(cc==='ES'||p.startsWith('+34')){
+   let e=part.replace(/\D/g,'').replace(/^00/,'');
+   if(e.length===11&&e.startsWith('34'))e=e.slice(2);
+   if(/^[6789]\d{8}$/.test(e)){
+    const r={tel:'+34'+e,type:/^[67]/.test(e)?'movil':'fijo'};
+    if(r.type==='movil')return r;
+    fallback=r;continue;
+   }
+   if(!p.startsWith('+')||p.startsWith('+34'))continue;
+  }
   if(d.length<6)continue;
   let n;
   for(const t of p.startsWith('+')?[p]:[p,'+'+d]){
@@ -354,6 +361,7 @@ const ccOf=c=>c.cc===undefined?'ES':c.cc;
 function telOf(c){
  const p=phone(c.raw,ccOf(c));if(p.tel)return p;
  const w=waNum(c.raw,c.web,c.note);if(!w)return p;
+ if(ccOf(c)==='ES'&&/^(34)?[6-9]\d{8}$/.test(w))return phone(w,'ES');
  const i=phone('+'+w,'');return i.tel?i:phone(w,ccOf(c));
 }
 
@@ -714,7 +722,9 @@ async function grab(deep,max,leadUrl){
  const cardTel=card=>{
   const s=card.querySelector('.UsdlK');if(s&&tel(s.textContent))return tel(s.textContent);
   for(const p of String(card.innerText||'').split(/[·⋅\n]/)){const v=p.replace(/[\u200e\u200f\u202a-\u202e]/g,'').trim();if(/^\+?[\d\s().-]+$/.test(v)&&tel(v))return tel(v)}
-  return '';
+   /* Como antes: un número español en cualquier parte de la ficha */
+   const es=String(card.innerText||'').match(/(?:\+34[ .-]?)?(?<!\d)[6-9](?:[ .-]?\d){8}(?!\d)/);
+   return es?es[0]:'';
  };
  const url=h=>{try{const u=new URL(h,location.href);const r=/(^|\.)google\./.test(u.hostname)&&u.pathname==='/url'?new URL(u.searchParams.get('q')||u.searchParams.get('url')):u;if(/^wa\.me$|(^|\.)whatsapp\.com$/.test(r.hostname)){const p=(r.searchParams.get('phone')||'').replace(/\D/g,'');if(p)return 'https://wa.me/'+p}return /(^|\.)google\./.test(r.hostname)?'':(r.origin+r.pathname).replace(/[|;]/g,'')}catch{return''}};
  const seen=new Set,out=[],all=cards();
