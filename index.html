@@ -612,7 +612,7 @@ function csv(){
 const lotOf=c=>{const l=S.lots.find(x=>x.id===c.lot);return l?{lotName:l.name,lotAt:l.at}:{}};
 function noteOf(c){
  const l=lotOf(c);
- return ['Lead EasyLandX',c.note,c.web,c.wa?'WA OK':'',
+ return ['Lead',c.note,c.web,c.wa?'WA OK':'',
   c.ni&&'Nicho: '+c.ni,c.city&&'Ciudad: '+c.city,
   'Estado: '+({apta:'Apta',revisar:'Revisar',desc:'Descartada'}[c.cat]||c.cat)+' ('+c.why+')',
   l.lotName&&'Lote '+c.lot+': '+l.lotName+', '+new Date(l.lotAt).toLocaleDateString('es-ES'),
@@ -652,8 +652,8 @@ function readVcf(text){
   const inNote=(full.match(/sin[_ ]?web|(?:https?:\/\/|www\.)[^\s·]+/i)||[])[0]||parts.find(x=>!/\s/.test(x)&&!/.@/.test(x)&&isWeb(x))||'';
   /* Si hay varias direcciones, manda el dominio propio */
   const web=urls.sort((a,b)=>webRank(b)-webRank(a))[0]||inNote;
-  const note=parts.filter(x=>x!=='Lead EasyLandX'&&x!=='WA OK'&&x!==inNote&&x!==web).join(' · ');
-  return {n:un(f.FN||f.ORG||(f.N||'').replace(/;+/g,' ')),raw:f.TEL||'',web,city:un((f.ADR||'').split(/(?<!\\);/)[3]||''),note,ni:'',inc:null,wa:/WA OK/.test(full),msg:'',h:!urls.length&&!full,cc:/Lead EasyLandX/.test(full)?'ES':undefined};
+  const note=parts.filter(x=>x!=='Lead'&&x!=='Lead EasyLandX'&&x!=='WA OK'&&x!==inNote&&x!==web).join(' · ');
+  return {n:un(f.FN||f.ORG||(f.N||'').replace(/;+/g,' ')),raw:f.TEL||'',web,city:un((f.ADR||'').split(/(?<!\\);/)[3]||''),note,ni:'',inc:null,wa:/WA OK/.test(full),msg:'',h:!urls.length&&!full,cc:/^Lead( EasyLandX)?( ·|$)/.test(full)?'ES':undefined};
  }).filter(c=>c.n);
 }
 const str=v=>typeof v==='string'?v:'';
