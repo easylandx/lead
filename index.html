@@ -161,13 +161,14 @@ body:not(.pro) :is(#book,[data-a=snippet],[data-a=vcf],[data-a=lotvcf],[data-a=q
  <summary>Reglas de filtrado</summary>
  <label><input type="checkbox" id="movil"> Aceptar móviles</label>
  <label><input type="checkbox" id="fixed"> Aceptar fijos</label>
+ <label><input type="checkbox" id="ownweb"> Incluir negocios con web propia</label>
  <label for="social">Dominios que cuentan como “sin web propia”</label><textarea id="social"></textarea>
  <label for="ota">Palabras que bloquean alojamientos y OTAs</label><textarea id="ota"></textarea>
 </details>
 
 <details class="panel">
  <summary>Plantillas de outreach</summary>
- <div class="row"><select id="tsel" aria-label="Plantilla"><option value="0">Directa</option><option value="1">Demo primero</option><option value="2">Muy corta</option></select><span>Variables: {nombre}, {ciudad}, {nicho}, {yo}, {empresa}, {servicio}</span></div>
+ <div class="row"><select id="tsel" aria-label="Plantilla"><option value="0">Directa</option><option value="1">Pregunta primero</option><option value="2">Muy corta</option></select><span>Variables: {nombre}, {ciudad}, {nicho}, {yo}, {empresa}, {servicio}</span></div>
  <textarea id="tpl" aria-label="Texto de la plantilla"></textarea>
 </details>
 
@@ -206,8 +207,8 @@ body:not(.pro) :is(#book,[data-a=snippet],[data-a=vcf],[data-a=lotvcf],[data-a=q
   <h2 id="meT">Mis datos y mensaje</h2>
   <label for="me_yo">Tu nombre</label><input id="me_yo" autocomplete="name" placeholder="p. ej. Laura">
   <label for="me_empresa">Tu negocio</label><input id="me_empresa" autocomplete="organization" placeholder="p. ej. Estudio Norte">
-  <label for="me_servicio">Qué ofreces</label><input id="me_servicio" placeholder="p. ej. webs y apps web">
-  <label for="me_t">Plantilla</label><select id="me_t"><option value="0">Directa</option><option value="1">Demo primero</option><option value="2">Muy corta</option></select>
+  <label for="me_servicio">Qué ofreces</label><input id="me_servicio" placeholder="p. ej. seguros para negocios">
+  <label for="me_t">Plantilla</label><select id="me_t"><option value="0">Directa</option><option value="1">Pregunta primero</option><option value="2">Muy corta</option></select>
   <label for="me_tpl">Mensaje que se envía</label><textarea id="me_tpl"></textarea>
   <small>Variables: {nombre}, {ciudad}, {nicho}, {yo}, {empresa}, {servicio}</small>
   <label>Vista previa del mensaje</label><p id="mePrev"></p>
@@ -241,7 +242,7 @@ body:not(.pro) :is(#book,[data-a=snippet],[data-a=vcf],[data-a=lotvcf],[data-a=q
   <ul>
    <li><b>Consejos de cada botón:</b> pasa el ratón por encima; en el móvil, mantenlo pulsado.</li>
    <li><b>LeadGrab <span class="star">⭐</span>:</b> arrástralo a marcadores (desde el ordenador). Si cambias modo o pasos, vuelve a arrastrarlo.</li>
-   <li><b>Filtros:</b> ajusta móviles, fijos, dominios sociales y OTAs en <b>Reglas de filtrado</b>.</li>
+   <li><b>Filtros:</b> ajusta móviles, fijos, dominios sociales y OTAs en <b>Reglas de filtrado</b>. Si vendes algo que no son webs, marca <b>Incluir negocios con web propia</b>.</li>
    <li><b>Duplicados:</b> aparecen en su pestaña y no se pueden incluir.</li>
    <li><b>Números compartidos:</b> si marcas distintas usan el mismo teléfono, las filas se resaltan en amarillo. Revísalas antes de incluirlas.</li>
    <li><b>Cola de WhatsApp <span class="star">⭐</span>:</b> recorre los móviles incluidos del filtro actual que no tengan <b>WA OK</b>. Al pulsar el botón de WhatsApp con el número, el contacto se marca <b>WA OK</b> solo. Envía el mensaje y pulsa <b>Marcar WA OK y seguir</b> para pasar al siguiente.</li>
@@ -258,22 +259,27 @@ body:not(.pro) :is(#book,[data-a=snippet],[data-a=vcf],[data-a=lotvcf],[data-a=q
 <script src="lib/libphonenumber-max.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const DEF={fixed:false,movil:true,niche:'',city:'',deep:'0',steps:0,autopaste:true,autoclear:true,t:0,
+const DEF={ownweb:false,fixed:false,movil:true,niche:'',city:'',deep:'0',steps:0,autopaste:true,autoclear:true,t:0,
 social:'instagram.com, facebook.com, canva.site, webnode., setmore.com, wa.me, linktr.ee, farmasi., marykay.',
 ota:'vacation rental, casa rural, cottage, airbnb, vrbo, booking, bluepillow',
-yo:'',empresa:'',servicio:'webs y apps web',
-tpls:['Hola, {nombre}. Soy {yo}, de {empresa} y realizo {servicio} para {nicho} en {ciudad}. He preparado una demo de cortesía, sin compromiso. ¿Les gustaría comentarla?',
+yo:'',empresa:'',servicio:'',
+tpls:['Hola, {nombre}. Soy {yo}, de {empresa}. Ofrecemos {servicio} para {nicho} en {ciudad}. ¿Les interesaría recibir más información?',
+'Hola, {nombre}. Soy {yo}, de {empresa}. Ayudamos a {nicho} en {ciudad} con {servicio}. ¿Puedo contarles cómo?',
+'Hola, {nombre}: soy {yo}, de {empresa} ({servicio}). ¿Hablamos?']};
+const EN_TPLS=['Hi {nombre}, I’m {yo} from {empresa}. We offer {servicio} for {nicho} in {ciudad}. Would you like to know more?',
+'Hi {nombre}, I’m {yo} from {empresa}. We help {nicho} in {ciudad} with {servicio}. May I tell you how?',
+'Hi {nombre}, I’m {yo} from {empresa} ({servicio}). Can we talk?'];
+/* Plantillas con demo: si siguen sin editar, pasan a las nuevas */
+const DEMO_TPLS=['Hola, {nombre}. Soy {yo}, de {empresa} y realizo {servicio} para {nicho} en {ciudad}. He preparado una demo de cortesía, sin compromiso. ¿Les gustaría comentarla?',
 'Hola, {nombre}. Soy {yo}, de {empresa}. He preparado una demo de cortesía pensada para {nicho} en {ciudad}, sin compromiso. ¿Les gustaría verla?',
-'Hola, {nombre}. Soy {yo}, de {empresa}. Tengo una demo de cortesía para ustedes, sin compromiso. ¿Les gustaría comentarla?']};
-const EN_TPLS=['Hi {nombre}, I’m {yo} from {empresa}. I do {servicio} for {nicho} in {ciudad}. I’ve put together a free demo, no strings attached. Would you like to talk about it?',
+'Hola, {nombre}. Soy {yo}, de {empresa}. Tengo una demo de cortesía para ustedes, sin compromiso. ¿Les gustaría comentarla?'];
+const DEMO_EN=['Hi {nombre}, I’m {yo} from {empresa}. I do {servicio} for {nicho} in {ciudad}. I’ve put together a free demo, no strings attached. Would you like to talk about it?',
 'Hi {nombre}, I’m {yo} from {empresa}. I’ve put together a free demo designed for {nicho} in {ciudad}, no strings attached. Would you like to see it?',
 'Hi {nombre}, I’m {yo} from {empresa}. I have a free demo for you, no strings attached. Would you like to talk about it?'];
-const EN_SERVICE='websites and web apps';
 const defTpls=()=>lang==='en'?EN_TPLS:DEF.tpls;
 /* Lo que no se ha editado sigue el idioma de la app */
 function localTpls(){
  S.cfg.tpls=S.cfg.tpls.map((t,i)=>t===DEF.tpls[i]||t===EN_TPLS[i]?defTpls()[i]:t);
- if(S.cfg.servicio===DEF.servicio||S.cfg.servicio===EN_SERVICE)S.cfg.servicio=lang==='en'?EN_SERVICE:DEF.servicio;
 }
 /* Plantillas de versiones anteriores: si siguen sin editar, se actualizan solas */
 const OLD_TPLS=['Hola, {nombre}. Soy de EasyLandX y hago landings y apps web para {nicho} en {ciudad}. Os preparo una demo gratis y, si os encaja, son 48 €, que se pagan al confirmar por Bizum, Stripe o PayPal. Si no os interesa, decídmelo y no vuelvo a escribir.',
@@ -427,9 +433,9 @@ function evaluate(){
   else if(p.type==='movil'&&!S.cfg.movil)r=['desc','Teléfono móvil'];
   else if(p.type==='fijo'&&!S.cfg.fixed)r=['desc','Teléfono fijo'];
   else if(c.h)r=['apta','Histórico importado'];
-  else if(h&&!isSocial)r=['desc','Web propia'];
+  else if(h&&!isSocial)r=S.cfg.ownweb?['apta','Web propia incluida']:['desc','Web propia'];
   else if(isSocial)r=['apta',h?'Solo redes o subdominio':'Sin web'];
-  else r=['revisar','Estado de web sin confirmar'];
+  else r=[S.cfg.ownweb?'apta':'revisar','Estado de web sin confirmar'];
   if(p.tel&&r[0]!=='dup'){
    if(others.length){
     c.conf=true;others.forEach(o=>o.c.conf=true);
@@ -448,12 +454,13 @@ const active=c=>!!c.tel&&c.cat!=='dup'&&(c.inc??c.cat==='apta');
 function fillTpl(t,c,me){
  if(!c.city)t=t.replace(/ (en|de|in|for) \{ciudad\}/g,'');
  const v={nombre:c.n,ciudad:c.city,nicho:c.ni||TT('negocios como el suyo','businesses like yours'),
-  yo:me.yo.trim()||TT('[tu nombre]','[your name]'),empresa:me.empresa.trim()||TT('[tu negocio]','[your business]'),servicio:me.servicio.trim()||TT(DEF.servicio,EN_SERVICE)};
+  yo:me.yo.trim()||TT('[tu nombre]','[your name]'),empresa:me.empresa.trim()||TT('[tu negocio]','[your business]'),servicio:me.servicio.trim()||TT('[lo que ofreces]','[what you offer]')};
  return t.replace(/\{(nombre|ciudad|nicho|yo|empresa|servicio)\}/g,(_,k)=>v[k]);
 }
 const message=c=>c.msg||fillTpl(S.cfg.tpls[S.cfg.t],c,S.cfg);
 /* Sin nombre y negocio no se envía nada: primero se piden */
-const ready=()=>!!(S.cfg.yo.trim()&&S.cfg.empresa.trim());
+const needs=me=>['yo','empresa','servicio'].filter(k=>k!=='servicio'||me.tpls[me.t].includes('{servicio}'));
+const ready=()=>needs(S.cfg).every(k=>S.cfg[k].trim());
 
 /* Ventana "Mis datos y mensaje": se trabaja sobre un borrador y solo Guardar lo aplica */
 let draft;
@@ -507,7 +514,7 @@ function render(){
 <td><label class="chk"><input type="checkbox" data-sel="${id}" ${sel.has(id)?'checked':''}> Seleccionar</label>${inp('n','Nombre')}<small>${esc(c.tel||c.raw||'SIN_TEL')}</small><small>${esc(c.web)}</small></td>
 <td>${inp('city','Ciudad/Provincia')}</td>
 <td>${inp('note','Nota')}</td>
-<td><span class="tag ${c.cat}">${{apta:'Apta',revisar:'Revisar',dup:'Duplicado',desc:c.why==='Web propia'?'Descartada (WEB)':'Descartada'}[c.cat]}</span><small>${esc(c.why)}${c.conf?' ⚠ Mismo teléfono en dos marcas':''}</small>${c.why==='Web propia'?webLink(c.web):''}</td>
+<td><span class="tag ${c.cat}">${{apta:'Apta',revisar:'Revisar',dup:'Duplicado',desc:c.why==='Web propia'?'Descartada (WEB)':'Descartada'}[c.cat]}</span><small>${esc(c.why)}${c.conf?' ⚠ Mismo teléfono en dos marcas':''}</small>${c.why.startsWith('Web propia')?webLink(c.web):''}</td>
 <td><div class="row" style="margin:0">
 <button data-id="${id}" data-a="inc" class="${active(c)?'on':''}" ${c.tel&&c.cat!=='dup'?'':'disabled'}>${active(c)?'Incluido':'Excluido'}</button>
 <button data-id="${id}" data-a="wa" class="${c.wa?'on':''}">WA OK${c.wa?' ✓':''}</button>
@@ -832,8 +839,8 @@ $('meForm').oninput=e=>{if(e.target.id!=='me_t')preview()};
 $('me_t').onchange=()=>{draft.t=+$('me_t').value;$('me_tpl').value=draft.tpls[draft.t];preview()};
 $('meForm').onsubmit=e=>{
  e.preventDefault();preview();
- const falta=['yo','empresa'].find(k=>!draft[k].trim());
- if(falta){$('me_'+falta).focus();$('meErr').textContent='Escribe tu nombre y tu negocio';return}
+ const falta=needs(draft).find(k=>!draft[k].trim());
+ if(falta){$('me_'+falta).focus();$('meErr').textContent='Rellena tu nombre, tu negocio y lo que ofreces';return}
  Object.assign(S.cfg,draft);$('tsel').value=S.cfg.t;$('tpl').value=S.cfg.tpls[S.cfg.t];
  $('me').close();render();save();toast('Mensaje guardado');
 };
@@ -849,7 +856,7 @@ $('fixed').onchange=()=>{S.cfg.fixed=$('fixed').checked;render();save()};
 $('tsel').onchange=()=>{S.cfg.t=+$('tsel').value;$('tpl').value=S.cfg.tpls[S.cfg.t];render();save()};
 $('tpl').onchange=()=>{S.cfg.tpls[S.cfg.t]=$('tpl').value;render();save()};
 ['niche','city','deep','steps'].forEach(k=>$(k).onchange=()=>{S.cfg[k]=$(k).value;setBook();save();if(k==='city')showCountry()});
-['movil','autopaste','autoclear'].forEach(k=>$(k).onchange=()=>{S.cfg[k]=$(k).checked;render();save()});
+['ownweb','movil','autopaste','autoclear'].forEach(k=>$(k).onchange=()=>{S.cfg[k]=$(k).checked;render();save()});
 $('raw').addEventListener('paste',()=>{if(S.cfg.autopaste)setTimeout(()=>ACT.process())});
 window.onhashchange=fromHash;
 window.name='lead';
@@ -895,7 +902,7 @@ const TIPS={
  copy:'Copia el mensaje de este contacto.',
  close:'Cierra esta ventana.'
 };
-const TABTIPS={todas:'Muestra todos los contactos.',apta:'Sin web propia y con teléfono válido.',revisar:'Fichas que conviene comprobar antes de incluir.',dup:'Registros repetidos; quedan fuera de los envíos.',desc:'Fuera de tus reglas: web propia, sin teléfono, alojamientos…',conf:'Negocios distintos que comparten teléfono.'};
+const TABTIPS={todas:'Muestra todos los contactos.',apta:'Cumplen tus reglas y tienen teléfono válido.',revisar:'Fichas que conviene comprobar antes de incluir.',dup:'Registros repetidos; quedan fuera de los envíos.',desc:'Fuera de tus reglas: web propia, sin teléfono, alojamientos…',conf:'Negocios distintos que comparten teléfono.'};
 function tipFor(el){
  const {a,tab:t,id}=el.dataset;
  if(t)return TABTIPS[t];
@@ -972,11 +979,11 @@ function shareLink(){
  if(!MOB){a.target='_blank';a.rel='noopener'}
  a.title=TT('Compartir por WhatsApp','Share on WhatsApp');a.setAttribute('aria-label',a.title);
 }
-const EN=new Map([["✏️ Mis datos y mensaje", "✏️ My details and message"], ["Mis datos y mensaje", "My details and message"], ["Tu nombre", "Your name"], ["Tu negocio", "Your business"], ["Qué ofreces", "What you offer"], ["Mensaje que se envía", "Message that gets sent"], ["Guardar", "Save"], ["Restaurar mensaje", "Restore message"], ["p. ej. Laura", "e.g. Laura"], ["p. ej. Estudio Norte", "e.g. North Studio"], ["p. ej. webs y apps web", "e.g. websites and web apps"], ["Variables: {nombre}, {ciudad}, {nicho}, {yo}, {empresa}, {servicio}", "Variables: {nombre}, {ciudad}, {nicho}, {yo}, {empresa}, {servicio}"], ["Escribe tu nombre y tu negocio", "Enter your name and business"], ["Mensaje guardado", "Message saved"], ["Prospectos limpios, listos para WhatsApp", "Clean prospects, ready for WhatsApp"], ["contactos activos", "active contacts"], ["Instrucciones y avisos", "Instructions and notices"], ["Nicho (p. ej. doulas)", "Niche (e.g. doulas)"], ["Nicho o consulta", "Niche or search"], ["Ciudad o zona (p. ej. Lima, Perú)", "City or area (e.g. Leeds, UK)"], ["Ciudad o zona", "City or area"], ["Abrir Maps", "Open Maps"], ["Modo", "Mode"], ["Rápido (sin abrir fichas)", "Fast (no listings opened)"], ["Profundo (abre fichas)", "Deep (opens listings)"], ["Pasos (0 = hasta el final)", "Steps (0 = to the end)"], ["Copiar snippet F12", "Copy F12 snippet"], ["Arrastra LeadGrab a marcadores. Si cambias modo o pasos, arrástralo de nuevo. El nicho y la ciudad se asignan a los lotes que proceses.", "Drag LeadGrab to your bookmarks. Drag it again if you change mode or steps. Niche and city are assigned to the batches you process."], ["Pega la tanda (Nombre | Teléfono | Web/Estado)", "Paste the batch (Name | Phone | Web/Status)"], ["Procesar lote", "Process batch"], ["Pegar y procesar", "Paste and process"], ["Limpiar entrada", "Clear input"], ["Cargar ejemplo", "Load example"], ["Auto-procesar al pegar", "Auto-process on paste"], ["Auto-limpiar tras procesar", "Auto-clear after processing"], ["Reglas de filtrado", "Filter rules"], ["Aceptar móviles", "Accept mobiles"], ["Aceptar fijos", "Accept landlines"], ["Dominios que cuentan como “sin web propia”", "Domains that count as “no own website”"], ["Palabras que bloquean alojamientos y OTAs", "Words that block lodging and OTAs"], ["Plantillas de outreach", "Outreach templates"], ["Directa", "Direct"], ["Demo primero", "Demo first"], ["Muy corta", "Very short"], ["Plantilla", "Template"], ["Texto de la plantilla", "Template text"], ["Variables: {nombre}, {ciudad}, {nicho}", "Variables: {nombre}, {ciudad}, {nicho}"], ["Historial de lotes", "Batch history"], ["Todavía no hay lotes.", "No batches yet."], ["Contactos anteriores al historial", "Contacts from before the history"], ["Buscar por nombre, teléfono o ciudad", "Search by name, phone or city"], ["Buscar", "Search"], ["Exportar", "Export"], ["Todos los activos", "All active"], ["Solo la pestaña visible", "Visible tab only"], ["Descargar .VCF", "Download .VCF"], ["Copiar CSV", "Copy CSV"], ["Exportar JSON", "Export JSON"], ["Importar JSON/VCF", "Import JSON/VCF"], ["Resetear BD", "Reset database"], ["Seleccionar visibles", "Select visible"], ["Seleccionar", "Select"], ["Incluir aptas", "Include eligible"], ["Excluir seleccionadas", "Exclude selected"], ["Copiar todos los WA", "Copy all WA links"], ["Abrir cola WhatsApp", "Open WhatsApp queue"], ["Negocio", "Business"], ["Ciudad / Provincia", "City / Province"], ["Ciudad/Provincia", "City/Province"], ["Nombre", "Name"], ["Nota", "Note"], ["Estado", "Status"], ["Acciones", "Actions"], ["Todas", "All"], ["Aptas", "Eligible"], ["Apta", "Eligible"], ["Revisar", "Review"], ["Duplicados", "Duplicates"], ["Duplicado", "Duplicate"], ["Descartadas", "Discarded"], ["Descartada", "Discarded"], ["Descartada (WEB)", "Discarded (WEB)"], ["Conflictos", "Conflicts"], ["Incluido", "Included"], ["Excluido", "Excluded"], ["Abrir WhatsApp", "Open WhatsApp"], ["Copiar mensaje", "Copy message"], ["Copiar mensaje (C)", "Copy message (C)"], ["Vista previa del mensaje", "Message preview"], ["Mensaje", "Message"], ["Marcar WA OK y seguir", "Mark WA OK and continue"], ["Saltar", "Skip"], ["Cerrar", "Close"], ["Copiado", "Copied"], ["Copiado ✓", "Copied ✓"], ["Duplicado de un registro anterior", "Duplicate of an earlier record"], ["Alojamiento / OTA", "Lodging / OTA"], ["SIN_TEL o teléfono no válido", "SIN_TEL or invalid phone"], ["Teléfono móvil", "Mobile phone"], ["Teléfono fijo", "Landline"], ["Histórico importado", "Imported history"], ["Web propia", "Own website"], ["Solo redes o subdominio", "Social or subdomain only"], ["Sin web", "No website"], ["Estado de web sin confirmar", "Website status unconfirmed"], ["Número compartido entre marcas", "Number shared between brands"], ["No hay resultados con este filtro.", "No results for this filter."], ["Pega una tanda o pulsa “Cargar ejemplo” para empezar.", "Paste a batch or tap “Load example” to start."], ["Pega primero una tanda", "Paste a batch first"], ["Pega con Ctrl+V o manteniendo pulsado el cuadro", "Paste with Ctrl+V or press and hold the box"], ["Escribe un nicho o una ciudad", "Type a niche or a city"], ["Snippet copiado. Pégalo en la consola de Maps (F12)", "Snippet copied. Paste it in the Maps console (F12)"], ["Arrastra LeadGrab a la barra de marcadores", "Drag LeadGrab to the bookmarks bar"], ["Selecciona alguna fila", "Select a row"], ["No hay móviles incluidos en este filtro", "No included mobiles in this filter"], ["No quedan móviles incluidos sin WA OK", "No included mobiles left without WA OK"], ["Cola terminada", "Queue finished"], ["No hay contactos incluidos para exportar", "No included contacts to export"], ["No se pudo guardar. Exporta el JSON.", "Could not save. Export the JSON."], ["Sin guardar todavía", "Not saved yet"], ["Archivo no válido: usa un .vcf o un JSON de Lead", "Invalid file: use a .vcf or a Lead JSON"], ["El lote está en el portapapeles: pulsa “Pegar y procesar”", "The batch is on the clipboard: tap “Paste and process”"]]);
+const EN=new Map([["✏️ Mis datos y mensaje", "✏️ My details and message"], ["Mis datos y mensaje", "My details and message"], ["Tu nombre", "Your name"], ["Tu negocio", "Your business"], ["Qué ofreces", "What you offer"], ["Mensaje que se envía", "Message that gets sent"], ["Guardar", "Save"], ["Restaurar mensaje", "Restore message"], ["p. ej. Laura", "e.g. Laura"], ["p. ej. Estudio Norte", "e.g. North Studio"], ["p. ej. seguros para negocios", "e.g. business insurance"], ["Variables: {nombre}, {ciudad}, {nicho}, {yo}, {empresa}, {servicio}", "Variables: {nombre}, {ciudad}, {nicho}, {yo}, {empresa}, {servicio}"], ["Rellena tu nombre, tu negocio y lo que ofreces", "Enter your name, your business and what you offer"], ["Mensaje guardado", "Message saved"], ["Prospectos limpios, listos para WhatsApp", "Clean prospects, ready for WhatsApp"], ["contactos activos", "active contacts"], ["Instrucciones y avisos", "Instructions and notices"], ["Nicho (p. ej. doulas)", "Niche (e.g. doulas)"], ["Nicho o consulta", "Niche or search"], ["Ciudad o zona (p. ej. Lima, Perú)", "City or area (e.g. Leeds, UK)"], ["Ciudad o zona", "City or area"], ["Abrir Maps", "Open Maps"], ["Modo", "Mode"], ["Rápido (sin abrir fichas)", "Fast (no listings opened)"], ["Profundo (abre fichas)", "Deep (opens listings)"], ["Pasos (0 = hasta el final)", "Steps (0 = to the end)"], ["Copiar snippet F12", "Copy F12 snippet"], ["Arrastra LeadGrab a marcadores. Si cambias modo o pasos, arrástralo de nuevo. El nicho y la ciudad se asignan a los lotes que proceses.", "Drag LeadGrab to your bookmarks. Drag it again if you change mode or steps. Niche and city are assigned to the batches you process."], ["Pega la tanda (Nombre | Teléfono | Web/Estado)", "Paste the batch (Name | Phone | Web/Status)"], ["Procesar lote", "Process batch"], ["Pegar y procesar", "Paste and process"], ["Limpiar entrada", "Clear input"], ["Cargar ejemplo", "Load example"], ["Auto-procesar al pegar", "Auto-process on paste"], ["Auto-limpiar tras procesar", "Auto-clear after processing"], ["Reglas de filtrado", "Filter rules"], ["Aceptar móviles", "Accept mobiles"], ["Aceptar fijos", "Accept landlines"], ["Incluir negocios con web propia", "Include businesses with their own website"], ["Web propia incluida", "Own website included"], ["Dominios que cuentan como “sin web propia”", "Domains that count as “no own website”"], ["Palabras que bloquean alojamientos y OTAs", "Words that block lodging and OTAs"], ["Plantillas de outreach", "Outreach templates"], ["Directa", "Direct"], ["Pregunta primero", "Question first"], ["Muy corta", "Very short"], ["Plantilla", "Template"], ["Texto de la plantilla", "Template text"], ["Variables: {nombre}, {ciudad}, {nicho}", "Variables: {nombre}, {ciudad}, {nicho}"], ["Historial de lotes", "Batch history"], ["Todavía no hay lotes.", "No batches yet."], ["Contactos anteriores al historial", "Contacts from before the history"], ["Buscar por nombre, teléfono o ciudad", "Search by name, phone or city"], ["Buscar", "Search"], ["Exportar", "Export"], ["Todos los activos", "All active"], ["Solo la pestaña visible", "Visible tab only"], ["Descargar .VCF", "Download .VCF"], ["Copiar CSV", "Copy CSV"], ["Exportar JSON", "Export JSON"], ["Importar JSON/VCF", "Import JSON/VCF"], ["Resetear BD", "Reset database"], ["Seleccionar visibles", "Select visible"], ["Seleccionar", "Select"], ["Incluir aptas", "Include eligible"], ["Excluir seleccionadas", "Exclude selected"], ["Copiar todos los WA", "Copy all WA links"], ["Abrir cola WhatsApp", "Open WhatsApp queue"], ["Negocio", "Business"], ["Ciudad / Provincia", "City / Province"], ["Ciudad/Provincia", "City/Province"], ["Nombre", "Name"], ["Nota", "Note"], ["Estado", "Status"], ["Acciones", "Actions"], ["Todas", "All"], ["Aptas", "Eligible"], ["Apta", "Eligible"], ["Revisar", "Review"], ["Duplicados", "Duplicates"], ["Duplicado", "Duplicate"], ["Descartadas", "Discarded"], ["Descartada", "Discarded"], ["Descartada (WEB)", "Discarded (WEB)"], ["Conflictos", "Conflicts"], ["Incluido", "Included"], ["Excluido", "Excluded"], ["Abrir WhatsApp", "Open WhatsApp"], ["Copiar mensaje", "Copy message"], ["Copiar mensaje (C)", "Copy message (C)"], ["Vista previa del mensaje", "Message preview"], ["Mensaje", "Message"], ["Marcar WA OK y seguir", "Mark WA OK and continue"], ["Saltar", "Skip"], ["Cerrar", "Close"], ["Copiado", "Copied"], ["Copiado ✓", "Copied ✓"], ["Duplicado de un registro anterior", "Duplicate of an earlier record"], ["Alojamiento / OTA", "Lodging / OTA"], ["SIN_TEL o teléfono no válido", "SIN_TEL or invalid phone"], ["Teléfono móvil", "Mobile phone"], ["Teléfono fijo", "Landline"], ["Histórico importado", "Imported history"], ["Web propia", "Own website"], ["Solo redes o subdominio", "Social or subdomain only"], ["Sin web", "No website"], ["Estado de web sin confirmar", "Website status unconfirmed"], ["Número compartido entre marcas", "Number shared between brands"], ["No hay resultados con este filtro.", "No results for this filter."], ["Pega una tanda o pulsa “Cargar ejemplo” para empezar.", "Paste a batch or tap “Load example” to start."], ["Pega primero una tanda", "Paste a batch first"], ["Pega con Ctrl+V o manteniendo pulsado el cuadro", "Paste with Ctrl+V or press and hold the box"], ["Escribe un nicho o una ciudad", "Type a niche or a city"], ["Snippet copiado. Pégalo en la consola de Maps (F12)", "Snippet copied. Paste it in the Maps console (F12)"], ["Arrastra LeadGrab a la barra de marcadores", "Drag LeadGrab to the bookmarks bar"], ["Selecciona alguna fila", "Select a row"], ["No hay móviles incluidos en este filtro", "No included mobiles in this filter"], ["No quedan móviles incluidos sin WA OK", "No included mobiles left without WA OK"], ["Cola terminada", "Queue finished"], ["No hay contactos incluidos para exportar", "No included contacts to export"], ["No se pudo guardar. Exporta el JSON.", "Could not save. Export the JSON."], ["Sin guardar todavía", "Not saved yet"], ["Archivo no válido: usa un .vcf o un JSON de Lead", "Invalid file: use a .vcf or a Lead JSON"], ["El lote está en el portapapeles: pulsa “Pegar y procesar”", "The batch is on the clipboard: tap “Paste and process”"]]);
 const TIPS_EN={"info": "Opens the instructions and notices.", "book": "Drag it to the bookmarks bar and tap it on Google Maps to capture listings.", "maps": "Opens Google Maps in a new tab with your niche and city.", "snippet": "Copies the extractor to paste in the Maps console (F12).", "process": "Reads the pasted text, adds contacts and completes repeats.", "paste": "Pastes the clipboard and processes it at once.", "clear": "Empties the input box. Your contacts stay.", "sample": "Fills the box with example data.", "lotvcf": "Downloads only this batch’s active contacts.", "vcf": "Downloads active contacts, per “Export”, for your phone book.", "csv": "Copies active contacts, per “Export”, for spreadsheets.", "json": "Saves a backup of contacts and settings.", "import": "Adds contacts from a Lead JSON or VCF file.", "reset": "Deletes all history. It asks first; export the JSON before.", "incApt": "Includes all eligible records in this view.", "excSel": "Excludes the rows you ticked.", "links": "Copies WhatsApp links for included mobiles in this view.", "queue": "Goes one by one through included mobiles without WA OK.", "qopen": "Opens the chat with the message written. You send it.", "qcopy": "Copies the message without opening a tab. Shortcut: C.", "qok": "Marks this contact WA OK and moves on.", "qskip": "Moves on and leaves this one pending.", "qclose": "Closes the queue. WA OK marks are kept.", "copy": "Copies this contact’s message.", "close": "Closes this window."};
-const HELP_EN="<div class='alert' style='margin-top:12px;padding-bottom:12px'><b>⚠️ Google Maps notice:</b> Google doesn't allow automated extraction, and capture can stop working when Maps changes.</div><p><b>Pro <span class='star'>⭐</span>:</b> <b>LeadGrab</b>, <b>Copy F12 snippet</b>, <b>Download .VCF</b> (per batch too), <b>Copy all WA links</b> and <b>Open WhatsApp queue</b>. Pro features carry a ⭐. Tap the ⭐ button at the top to pay or enter your code. The same button lets you deactivate Pro and reactivate it without typing the code again. Everything else is free.</p><h3>Step by step</h3><ol><li>Tap <b>✏️ My details and message</b> and enter your name, business and message.</li><li>Type niche and city and tap <b>Open Maps</b>.</li><li>On the Maps tab, tap <b>LeadGrab</b> <span class='star'>⭐</span> in your bookmarks, or paste the snippet <span class='star'>⭐</span> in the console (<b>F12</b>).</li><li>When done, tap <b>Enviar a Lead</b>, or return to <b>Lead</b> and use <b>Paste and process</b>.</li></ol>\n<h3>Before you use it</h3><div class=\"alert\"><ul><li><b>Deep mode:</b> slower but more reliable. In Fast mode a listing without a website button is marked <b>SIN_WEB</b> even if it may have one, so check before writing.</li><li><b>Country:</b> phone numbers are read as Spanish. For another country, type “city, country”, for example “Leeds, UK”.</li><li><b>City:</b> the top bar value is assigned to records without a city. Change or clear it when you change area.</li><li><b>Nothing captured:</b> send us the error or describe what you see.</li><li><b>Captchas and limits:</b> Maps may show captchas or limit you. Keep batches small.</li></ul></div>\n<h3>Quick summary</h3><ul><li><b>Button tips:</b> hover, or press and hold on a phone.</li><li><b>Duplicates:</b> they have their own tab and cannot be included.</li><li><b>Shared numbers:</b> rows are highlighted yellow; check them first.</li><li><b>WhatsApp queue <span class='star'>⭐</span>:</b> tapping the WhatsApp number button marks the contact <b>WA OK</b> automatically. Send the message, then tap <b>Mark WA OK and continue</b> to move on.</li><li><b>.VCF <span class='star'>⭐</span> and CSV:</b> choose all active contacts or the visible tab.</li><li><b>Backup:</b> <b>Export JSON</b> saves contacts and settings. Import restores contacts only.</li></ul>",HELP_ES=$('help').querySelector('.hbody').innerHTML;
+const HELP_EN="<div class='alert' style='margin-top:12px;padding-bottom:12px'><b>⚠️ Google Maps notice:</b> Google doesn't allow automated extraction, and capture can stop working when Maps changes.</div><p><b>Pro <span class='star'>⭐</span>:</b> <b>LeadGrab</b>, <b>Copy F12 snippet</b>, <b>Download .VCF</b> (per batch too), <b>Copy all WA links</b> and <b>Open WhatsApp queue</b>. Pro features carry a ⭐. Tap the ⭐ button at the top to pay or enter your code. The same button lets you deactivate Pro and reactivate it without typing the code again. Everything else is free.</p><h3>Step by step</h3><ol><li>Tap <b>✏️ My details and message</b> and enter your name, business and message.</li><li>Type niche and city and tap <b>Open Maps</b>.</li><li>On the Maps tab, tap <b>LeadGrab</b> <span class='star'>⭐</span> in your bookmarks, or paste the snippet <span class='star'>⭐</span> in the console (<b>F12</b>).</li><li>When done, tap <b>Enviar a Lead</b>, or return to <b>Lead</b> and use <b>Paste and process</b>.</li></ol>\n<h3>Before you use it</h3><div class=\"alert\"><ul><li><b>Deep mode:</b> slower but more reliable. In Fast mode a listing without a website button is marked <b>SIN_WEB</b> even if it may have one, so check before writing.</li><li><b>Country:</b> phone numbers are read as Spanish. For another country, type “city, country”, for example “Leeds, UK”.</li><li><b>City:</b> the top bar value is assigned to records without a city. Change or clear it when you change area.</li><li><b>Nothing captured:</b> send us the error or describe what you see.</li><li><b>Captchas and limits:</b> Maps may show captchas or limit you. Keep batches small.</li></ul></div>\n<h3>Quick summary</h3><ul><li><b>Button tips:</b> hover, or press and hold on a phone.</li><li><b>Own websites:</b> not selling websites? Tick <b>Include businesses with their own website</b> in <b>Filter rules</b>.</li><li><b>Duplicates:</b> they have their own tab and cannot be included.</li><li><b>Shared numbers:</b> rows are highlighted yellow; check them first.</li><li><b>WhatsApp queue <span class='star'>⭐</span>:</b> tapping the WhatsApp number button marks the contact <b>WA OK</b> automatically. Send the message, then tap <b>Mark WA OK and continue</b> to move on.</li><li><b>.VCF <span class='star'>⭐</span> and CSV:</b> choose all active contacts or the visible tab.</li><li><b>Backup:</b> <b>Export JSON</b> saves contacts and settings. Import restores contacts only.</li></ul>",HELP_ES=$('help').querySelector('.hbody').innerHTML;
 for(const[k,v]of Object.entries(TIPS_EN))if(TIPS[k])EN.set(TIPS[k],v);
-for(const[k,v]of Object.entries({todas:'Shows all contacts.',apta:'No own website and a valid phone.',revisar:'Records to check before including.',dup:'Repeated records; left out of sends.',desc:'Outside your rules: own website, no phone, lodging…',conf:'Different businesses sharing a phone.'}))EN.set(TABTIPS[k],v);
+for(const[k,v]of Object.entries({todas:'Shows all contacts.',apta:'Meet your rules and have a valid phone.',revisar:'Records to check before including.',dup:'Repeated records; left out of sends.',desc:'Outside your rules: own website, no phone, lodging…',conf:'Different businesses sharing a phone.'}))EN.set(TABTIPS[k],v);
 const RX=[[/^(Todas|Aptas|Revisar|Duplicados|Descartadas|Conflictos) \((\d+)\)$/,(m,a,n)=>EN.get(a)+` (${n})`],
 [/^(\d+) añadidos, (\d+) completados, (\d+) repetidos omitidos$/,'$1 added, $2 completed, $3 repeats skipped'],
 [/(\d+) contactos, (\d+) activos$/,'$1 contacts, $2 active'],[/^Lote (\d+)/,'Batch $1'],
@@ -1011,10 +1018,16 @@ applyLang();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function fill(){
- ['fixed','movil','autopaste','autoclear'].forEach(k=>$(k).checked=S.cfg[k]);
+ ['ownweb','fixed','movil','autopaste','autoclear'].forEach(k=>$(k).checked=S.cfg[k]);
  ['social','ota','niche','city','deep','steps'].forEach(k=>$(k).value=S.cfg[k]);
  const bare=t=>t.replace(' por Bizum, Stripe o PayPal','');
  S.cfg.tpls=S.cfg.tpls.map((t,i)=>t===PREV_TPLS[i]||bare(t)===bare(OLD_TPLS[i]||'')?DEF.tpls[i]:t);
+ /* Una sola vez: quita las plantillas y el servicio de fábrica antiguos */
+ if(!S.cfg.v2){
+  S.cfg.tpls=S.cfg.tpls.map((t,i)=>t===DEMO_TPLS[i]||t===DEMO_EN[i]?DEF.tpls[i]:t);
+  if(['webs y apps web','websites and web apps'].includes(S.cfg.servicio))S.cfg.servicio='';
+  S.cfg.v2=true;
+ }
  localTpls();$('tsel').value=S.cfg.t;$('tpl').value=S.cfg.tpls[S.cfg.t];setBook();showCountry();
 }
 if(bc)bc.onmessage=()=>load().then(()=>{fill();render()});
