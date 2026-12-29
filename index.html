@@ -629,10 +629,18 @@ function noteOf(c){
   l.lotName&&'Lote '+c.lot+': '+l.lotName+', '+new Date(l.lotAt).toLocaleDateString('es-ES'),
   'Mensaje: '+message(c)].filter(Boolean).join(' · ');
 }
-function vcf(rows=exportRows(),tag=''){
+/* Fecha local (no UTC) para el nombre del archivo */
+const ymd=d=>{d=new Date(d);return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
+/* "Lote 5 - chefs - marbella - 2026-12-29.vcf", sin caracteres que el sistema no admite */
+function lotFile(n){
+ const l=S.lots.find(x=>x.id===n),name=(l?l.name:TT('Contactos anteriores al historial','Contacts before history'))
+  .replace(/\.(vcf|vcard|json)$/i,'').replace(/\s*·\s*/g,' - ').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,100);
+ return [n?TT('Lote','Batch')+' '+n:'',name,ymd(l?.at||Date.now())].filter(Boolean).join(' - ')+'.vcf';
+}
+function vcf(rows=exportRows(),file='lead-'+ymd(Date.now())+'.vcf'){
  if(!isPro())return openUpg();
  if(!rows.length)return toast('No hay contactos incluidos para exportar');
- download('lead-'+tag+new Date().toISOString().slice(0,10)+'.vcf',rows.map(c=>[
+ download(file,rows.map(c=>[
  'BEGIN:VCARD','VERSION:3.0',`N:;${vesc(c.n)};;;`,`FN:${vesc(c.n)}`,`ORG:${vesc(c.n)}`,
  `TEL;TYPE=${c.mob?'CELL,VOICE,WA':'WORK,VOICE'}:${c.tel}`,
  `ADR;TYPE=WORK:;;;${vesc(c.city)};;;${vesc(countryName(PN.parsePhoneNumberFromString(c.tel)?.country))}`,
@@ -852,7 +860,7 @@ document.addEventListener('click',e=>{
  const {a,id,tab:t}=el.dataset,c=S.data.find(x=>x.id==id);
  if(t){tab=t;render()}
  else if(el.hasAttribute('data-wa')){if(!c.msg&&!ready()){e.preventDefault();return openMe()}el.href=waUrl(c);markWa(c)}
- else if(a==='lotvcf'){const n=+el.dataset.lot;vcf(S.data.filter(x=>(x.lot||0)===n&&active(x)),'lote-'+n+'-')}
+ else if(a==='lotvcf'){const n=+el.dataset.lot;vcf(S.data.filter(x=>(x.lot||0)===n&&active(x)),lotFile(n))}
  else if(c){
   if(a==='copy')return c.msg||ready()?copy(message(c)):openMe();
   if(a==='inc')c.inc=!active(c);
